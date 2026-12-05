@@ -6,6 +6,7 @@ import numpy as np
 from OpenGL.GL import *
 from shaders import create_shader_program
 from landmarks import plan_thresholds, threshold_boxes
+from liminal import CEILING_HEIGHT,LAMP_BOTTOM,light_plan,wallpaper_pixels,carpet_pixels
 import math
 
 ROOT = Path(__file__).resolve().parent
@@ -15,6 +16,7 @@ THEMES = {
     'classic': {'floor': ((.23,.24,.25),(.30,.31,.32)), 'wall': (1.,1.,1.), 'fog': None, 'sky': 1.0},
     'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
+    'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
 }
 
 
@@ -32,6 +34,19 @@ def load_texture(path, repeat=True):
     return texture
 
 
+def texture_from_pixels(pixels):
+    height,width,_=pixels.shape
+    texture=glGenTextures(1)
+    glBindTexture(GL_TEXTURE_2D,texture)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT)
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,width,height,0,GL_RGB,GL_UNSIGNED_BYTE,pixels.tobytes())
+    glGenerateMipmap(GL_TEXTURE_2D)
+    return texture
+
+
 class Renderer:
     def __init__(self,camera,width,height,theme='classic'):
         self.camera = camera
@@ -41,6 +56,8 @@ class Renderer:
         glClearColor(0.12,0.15,0.21,1)
         self.wall_texture = load_texture(ROOT/"textures/bricks.png")
         self.skybox_texture = load_texture(ROOT/"textures/skybox.png",False)
+        self.wallpaper_texture=texture_from_pixels(wallpaper_pixels())
+        self.carpet_texture=texture_from_pixels(carpet_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
         # Six complete cube faces; winding isn't used because culling is off.
         corners = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
@@ -85,6 +102,10 @@ class Renderer:
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='backrooms':
+            self.draw_offices(maze,end,seed)
+            glEndList()
+            return
         glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
@@ -127,6 +148,67 @@ class Renderer:
             self.draw_landmarks(maze,end,seed)
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_offices(self,maze,end,seed):
+        lamps,light=light_plan(maze,seed)
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.carpet_texture)
+        glBegin(GL_QUADS)
+        for (x,z),brightness in light.items():
+            glColor3f(brightness*.92,brightness*.92,brightness*.92)
+            for dx,dz,u,v in ((-.5,-.5,0,0),(-.5,.5,0,2),(.5,.5,2,2),(.5,-.5,2,0)):
+                glTexCoord2f(u,v)
+                glVertex3f(x+dx,0,z+dz)
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.wallpaper_texture)
+        glBegin(GL_QUADS)
+        for (x,z),brightness in light.items():
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                if not maze[z+dz][x+dx]:
+                    continue
+                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                shade=brightness*(.91 if dx else .98)
+                for (px,pz),y,u,v,gradient in ((a,0,0,0,.72),(b,0,2,0,.72),
+                    (b,CEILING_HEIGHT,2,3,1.),(a,CEILING_HEIGHT,0,3,1.)):
+                    glColor3f(*([shade*gradient]*3))
+                    glTexCoord2f(u,v)
+                    glVertex3f(px,y,pz)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        # Suspended tile ceiling and flush grid. No obstacles in the walking strip.
+        glBegin(GL_QUADS)
+        for (x,z),brightness in light.items():
+            tone=.78*brightness
+            glColor3f(tone,tone*.98,tone*.88)
+            for dx,dz in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                glVertex3f(x+dx,CEILING_HEIGHT,z+dz)
+        glEnd()
+        glBegin(GL_QUADS)
+        for (x,z),brightness in light.items():
+            tone=.36*brightness
+            glColor3f(tone,tone,tone*.91)
+            for x0,x1,z0,z1 in ((-.5,.5,-.5,-.486),(-.5,.5,.486,.5),
+                (-.5,-.486,-.5,.5),(.486,.5,-.5,.5)):
+                for dx,dz in ((x0,z0),(x1,z0),(x1,z1),(x0,z1)):
+                    glVertex3f(x+dx,CEILING_HEIGHT-.002,z+dz)
+        glEnd()
+        # Fluorescent light geometry is static; light pools are baked-style vertex colors.
+        for x,z in sorted(lamps):
+            self.box((x,(CEILING_HEIGHT+LAMP_BOTTOM)/2,z),
+                     (.56,CEILING_HEIGHT-LAMP_BOTTOM,.32),(.55,.54,.46))
+            glColor3f(.99,.97,.83)
+            glBegin(GL_QUADS)
+            for a,b in ((-.245,-.125),(.245,-.125),(.245,.125),(-.245,.125)):
+                glVertex3f(x+a,LAMP_BOTTOM-.001,z+b)
+            glEnd()
+        x,z=end
+        glColor3f(.58,.64,.31)
+        glBegin(GL_QUADS)
+        for dx,dz in ((-.32,-.32),(.32,-.32),(.32,.32),(-.32,.32)):
+            glVertex3f(x+dx,.004,z+dz)
+        glEnd()
+        glColor3f(1,1,1)
 
     @staticmethod
     def box(center,size,color):
@@ -171,7 +253,8 @@ class Renderer:
 
     def render(self,fade=0.0):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        self.sky()
+        if self.theme_name!='backrooms':
+            self.sky()
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
         glMatrixMode(GL_MODELVIEW)
@@ -216,4 +299,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture])
