@@ -21,3 +21,7 @@ python main.py --seed 95 --frames 120 --capture maze.png
 ```
 
 Hosted CI runs topology, path, timing and camera checks, then renders real frames under Mesa/Xvfb and uploads the PNG. Software-rendered evidence is not a benchmark of GPU performance. Existing textures are preserved as supplied; original provenance/redistribution rights have not been independently established.
+
+## The endless labyrinth
+
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.

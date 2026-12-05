@@ -5,6 +5,8 @@ import pygame
 import numpy as np
 from OpenGL.GL import *
 from shaders import create_shader_program
+from landmarks import plan_thresholds, threshold_boxes
+import math
 
 ROOT = Path(__file__).resolve().parent
 
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 THEMES = {
     'classic': {'floor': ((.23,.24,.25),(.30,.31,.32)), 'wall': (1.,1.,1.), 'fog': None, 'sky': 1.0},
     'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
+    'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
 }
 
 
@@ -32,7 +35,7 @@ def load_texture(path, repeat=True):
 class Renderer:
     def __init__(self,camera,width,height,theme='classic'):
         self.camera = camera
-        self.theme = THEMES[theme]
+        self.set_theme(theme)
         glViewport(0,0,width,height)
         glEnable(GL_DEPTH_TEST)
         glClearColor(0.12,0.15,0.21,1)
@@ -74,7 +77,11 @@ class Renderer:
         glDepthMask(GL_TRUE)
         glUseProgram(0)
 
-    def set_maze(self,maze,end):
+    def set_theme(self,theme):
+        self.theme_name=theme
+        self.theme=THEMES[theme]
+
+    def set_maze(self,maze,end,seed=None):
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
         glNewList(self.display_list,GL_COMPILE)
@@ -116,10 +123,53 @@ class Renderer:
                         glVertex3f(x+ox,y,z+oz)
         glEnd()
         glDisable(GL_TEXTURE_2D)
+        if self.theme_name == 'sanctuary':
+            self.draw_landmarks(maze,end,seed)
         glColor3f(1,1,1)
         glEndList()
 
-    def render(self):
+    @staticmethod
+    def box(center,size,color):
+        x,y,z=center
+        a,b,c=(v*.5 for v in size)
+        v=[(x-a,y-b,z-c),(x+a,y-b,z-c),(x+a,y+b,z-c),(x-a,y+b,z-c),
+           (x-a,y-b,z+c),(x+a,y-b,z+c),(x+a,y+b,z+c),(x-a,y+b,z+c)]
+        glBegin(GL_QUADS)
+        for face,shade in (((0,1,2,3),.82),((4,7,6,5),.92),((0,4,5,1),.65),
+                           ((3,2,6,7),1.),((0,3,7,4),.76),((1,5,6,2),.70)):
+            glColor3f(*(min(1.,channel*shade) for channel in color))
+            for i in face:
+                glVertex3f(*v[i])
+        glEnd()
+
+    def draw_landmarks(self,maze,end,seed):
+        accents=((.9,.62,.23),(.36,.76,.68),(.78,.41,.22))
+        for threshold in plan_thresholds(maze,(1,1),end,seed):
+            colors={"stone":(.24,.20,.17),"bronze":(.58,.37,.17),
+                    "accent":accents[threshold.accent]}
+            for center,size,material in threshold_boxes(threshold):
+                self.box(center,size,colors[material])
+        # Inlaid destination seal: concentric rings and compass-like rays,
+        # just above the floor, leaving every approach physically open.
+        x,z=end
+        for radius,width,color in ((.43,.032,(.35,.23,.11)),(.34,.028,(.95,.70,.28)),
+                                    (.22,.018,(.95,.70,.28))):
+            glColor3f(*color)
+            glBegin(GL_QUAD_STRIP)
+            for i in range(49):
+                angle=math.tau*i/48
+                for r in (radius-width,radius):
+                    glVertex3f(x+math.cos(angle)*r,.009,z+math.sin(angle)*r)
+            glEnd()
+        glColor3f(.94,.71,.29)
+        glBegin(GL_TRIANGLES)
+        for i in range(8):
+            angle=math.tau*i/8
+            for r,theta in ((.30,angle),(.09,angle-.18),(.09,angle+.18)):
+                glVertex3f(x+math.cos(theta)*r,.011,z+math.sin(theta)*r)
+        glEnd()
+
+    def render(self,fade=0.0):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
         self.sky()
         glMatrixMode(GL_PROJECTION)
@@ -133,6 +183,33 @@ class Renderer:
             glEnable(GL_FOG)
         glCallList(self.display_list)
         glDisable(GL_FOG)
+        if fade>0:
+            self.fade_overlay(fade)
+
+    @staticmethod
+    def fade_overlay(alpha):
+        glDisable(GL_DEPTH_TEST)
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glMatrixMode(GL_PROJECTION)
+        glPushMatrix()
+        glLoadIdentity()
+        glMatrixMode(GL_MODELVIEW)
+        glPushMatrix()
+        glLoadIdentity()
+        glColor4f(0,0,0,min(1.,alpha))
+        glBegin(GL_QUADS)
+        for x,y in ((-1,-1),(1,-1),(1,1),(-1,1)):
+            glVertex2f(x,y)
+        glEnd()
+        glColor4f(1,1,1,1)
+        glPopMatrix()
+        glMatrixMode(GL_PROJECTION)
+        glPopMatrix()
+        glMatrixMode(GL_MODELVIEW)
+        glDisable(GL_BLEND)
+        glEnable(GL_DEPTH_TEST)
 
     def close(self):
         glDeleteLists(self.display_list,1)
