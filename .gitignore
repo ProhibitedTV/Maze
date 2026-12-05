@@ -5,3 +5,5 @@ artifacts/
 .pytest_cache/
 
 /audio-local/
+
+/data/

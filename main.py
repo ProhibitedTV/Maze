@@ -12,6 +12,8 @@ import os
 from soundscape import Soundscape
 from expedition import Expedition
 from spectator import Spectator
+from archive import Archive
+import sqlite3
 
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
@@ -30,6 +32,8 @@ def main(argv=None):
     parser.add_argument("--silent",action="store_true")
     parser.add_argument("--broadcast",action="store_true",help="Enable local read-only OBS overlay and discovery markers")
     parser.add_argument("--overlay-port",type=int,default=8766)
+    parser.add_argument("--archive",type=Path,help="Local expedition SQLite file (broadcast mode)")
+    parser.add_argument("--no-archive",action="store_true",help="Keep the broadcast session ephemeral")
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
@@ -40,6 +44,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
+    if (args.archive or args.no_archive) and not args.broadcast:
+        parser.error('archive options require --broadcast')
+    if args.archive and args.no_archive:
+        parser.error('--archive and --no-archive are mutually exclusive')
     if not 1<=args.overlay_port<=65535:
         parser.error('--overlay-port must be 1–65535')
     if not 0<=args.volume<=1:
@@ -54,6 +62,7 @@ def main(argv=None):
     renderer = None
     sound = None
     spectator = None
+    archive = None
     expedition = Expedition() if args.broadcast else None
     try:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
@@ -75,6 +84,16 @@ def main(argv=None):
         if expedition:
             expedition.begin(maze,tour,themes[chapter],seed)
             spectator=Spectator(args.overlay_port)
+            if not args.no_archive and (args.archive is not None or not args.frames):
+                path=args.archive or Path(__file__).resolve().parent/'data'/'expedition.sqlite3'
+                try:
+                    archive=Archive(path)
+                    expedition.archive_summary=archive.checkpoint(expedition)
+                except (OSError,ValueError,sqlite3.Error) as exc:
+                    print('MAZE ARCHIVE: unavailable; continuing without persistence',flush=True)
+                    if archive:
+                        archive.close()
+                    archive=None
             print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
         renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
         passage=Passage()
@@ -86,6 +105,8 @@ def main(argv=None):
         paused = False
         running = True
         publish_elapsed=1.
+        archive_elapsed=0.
+        archive_serial=expedition.serial if expedition else 0
         while running:
             dt = min(clock.tick(TARGET_FPS)/1000,0.1)
             if args.fixed_step:
@@ -120,6 +141,22 @@ def main(argv=None):
                     print(f"MAZE PASSAGE: {themes[chapter]} seed={seed}",flush=True)
             if sound:
                 sound.update(tour.index+tour.progress,passage.opacity,passage.phase=='walk',paused)
+            if archive:
+                archive_elapsed+=dt
+                if archive_elapsed>=5 or expedition.serial!=archive_serial:
+                    try:
+                        expedition.archive_summary=archive.checkpoint(expedition)
+                        archive_elapsed=0.
+                        archive_serial=expedition.serial
+                    except sqlite3.Error:
+                        print('MAZE ARCHIVE: checkpoint failed; session continues without persistence',flush=True)
+                        archive.close()
+                        archive=None
+                        expedition.archive_summary=None
+            elif expedition:
+                # Do not accumulate unbounded pending records in ephemeral mode.
+                expedition.pending_discoveries.clear()
+                expedition.pending_clears.clear()
             if spectator:
                 publish_elapsed+=dt
                 if publish_elapsed>=.25:
@@ -140,6 +177,13 @@ def main(argv=None):
                 break
             pygame.display.flip()
     finally:
+        if archive:
+            try:
+                archive.checkpoint(expedition)
+            except sqlite3.Error:
+                print('MAZE ARCHIVE: final checkpoint failed',flush=True)
+            finally:
+                archive.close()
         if spectator:
             spectator.close()
         if sound:
