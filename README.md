@@ -52,3 +52,7 @@ The candidate bank is not checked into Git. The shared Anubis audio lock does no
 ### Overgrowth
 
 `--theme overgrowth` is a ruined open-air garden. Original mottled moss stone and earth textures, seeded climbing vines with individual pointed leaves, capped masonry and faceted tree crowns create a different silhouette. Vines occupy the outer 0.14 m wall margin; trees are rooted in existing solid cells and foliage clears walking height. The static geometry has explicit caps for larger mazes. Adds an optional reviewed woodland bed and earth footsteps to the offline audio plan. No external art is required for the new materials; these are stylized original assets, not photorealistic scans.
+
+## Live expedition / OBS
+
+Run `python main.py --theme journey --broadcast`. Add a transparent 1280×720 OBS Browser Source at `http://127.0.0.1:8766/` above the game capture. The overlay shows only locally observed visited cells, cumulative distance, completed mazes, dead ends and a bounded discovery journal. Seeded floor glyphs are visible in-world and only recorded when the explorer physically reaches their cell. Rare relics are not promised in every maze. Normal screensaver mode remains clean and HUD-free. The read-only HTTP server listens on loopback only, exposes no files or credentials and accepts no viewer commands. No Twitch integration yet; manual OBS configuration is required. `--overlay-port` changes the port.

@@ -10,6 +10,8 @@ import random
 from pathlib import Path
 import os
 from soundscape import Soundscape
+from expedition import Expedition
+from spectator import Spectator
 
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
@@ -26,6 +28,8 @@ def main(argv=None):
     parser.add_argument("--size",type=int,default=MAZE_DIMENSIONS[0])
     parser.add_argument("--fullscreen",action="store_true")
     parser.add_argument("--silent",action="store_true")
+    parser.add_argument("--broadcast",action="store_true",help="Enable local read-only OBS overlay and discovery markers")
+    parser.add_argument("--overlay-port",type=int,default=8766)
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
@@ -36,6 +40,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
+    if not 1<=args.overlay_port<=65535:
+        parser.error('--overlay-port must be 1–65535')
     if not 0<=args.volume<=1:
         parser.error('--volume must be between 0 and 1')
     if args.frames < 0 or ((args.capture or args.fixed_step) and not args.frames):
@@ -47,6 +53,8 @@ def main(argv=None):
     pygame.display.init()
     renderer = None
     sound = None
+    spectator = None
+    expedition = Expedition() if args.broadcast else None
     try:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION,3)
@@ -64,7 +72,11 @@ def main(argv=None):
         renderer = Renderer(camera,width,height,theme=themes[chapter])
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
         maze,tour = restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
-        renderer.set_maze(maze,tour.path[-1],seed)
+        if expedition:
+            expedition.begin(maze,tour,themes[chapter],seed)
+            spectator=Spectator(args.overlay_port)
+            print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
+        renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
         passage=Passage()
         if not args.silent:
             sound=Soundscape(args.audio_dir,args.volume)
@@ -73,6 +85,7 @@ def main(argv=None):
         frame = 0
         paused = False
         running = True
+        publish_elapsed=1.
         while running:
             dt = min(clock.tick(TARGET_FPS)/1000,0.1)
             if args.fixed_step:
@@ -92,17 +105,26 @@ def main(argv=None):
                         passage.request()
                     else:
                         tour.advance(dt)
+                        if expedition:
+                            expedition.observe(tour,dt)
                 if passage.advance(dt):
                     seed+=1
                     chapter=(chapter+1)%len(themes)
                     renderer.set_theme(themes[chapter])
                     maze,tour=restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
-                    renderer.set_maze(maze,tour.path[-1],seed)
+                    if expedition:
+                        expedition.begin(maze,tour,themes[chapter],seed)
+                    renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
                     if sound:
                         sound.change(themes[chapter])
                     print(f"MAZE PASSAGE: {themes[chapter]} seed={seed}",flush=True)
             if sound:
                 sound.update(tour.index+tour.progress,passage.opacity,passage.phase=='walk',paused)
+            if spectator:
+                publish_elapsed+=dt
+                if publish_elapsed>=.25:
+                    spectator.publish(expedition.snapshot(tour,passage.phase,paused))
+                    publish_elapsed=0.
             camera.follow(tour.position,tour.yaw)
             renderer.render(passage.opacity)
             frame += 1
@@ -118,6 +140,8 @@ def main(argv=None):
                 break
             pygame.display.flip()
     finally:
+        if spectator:
+            spectator.close()
         if sound:
             sound.close()
         if renderer is not None:
