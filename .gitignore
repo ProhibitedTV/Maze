@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 artifacts/
 .pytest_cache/
+
+/audio-local/

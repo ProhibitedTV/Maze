@@ -29,3 +29,22 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 ### The Backrooms
 
 `--theme backrooms` is a distinct enclosed office labyrinth, not a brick color swap. Seeded 3×3 chambers introduce loops while retaining the original connected grid and outer boundary. The original generated wallpaper and carpet tiles require no downloads. Suspended ceiling tiles, fluorescent panels and static corridor-aware light pools replace the open sky. The route uses the same collision-free cardinal tour, with fixtures above the eye-level walking volume. Lighting is vertex-colored, not physically simulated; it adds no per-frame light evaluation.
+
+## Environmental soundscapes
+
+Optional reviewed local WAV bank: four world-specific environmental loops and two alternating footstep recordings for stone and carpet. Footsteps follow traveled distance; stationary turns do not add distance. The ambience fades with the existing world transition. No runtime generation or oscillator fallback. Missing assets or unavailable audio devices remain silent. Use `--silent`, `--volume 0.5` or `--audio-dir /path/to/bank` (or MAZE_AUDIO_DIR).
+
+The offline authoring script adapts the locally exercised Rainline Stable Audio workflow. It requires the existing cached Stable Audio environment, ffmpeg, and an idle GPU; it does not install or download models. On Anubis, from the Maze checkout in Windows CMD, after stopping the game, Ollama and other GPU jobs:
+
+```cmd
+wsl -u anubis -- /home/anubis/stable-audio-3-anubis/.venv/bin/python maze_audio.py sfx --idle-confirmed
+```
+
+Listen to every mastered WAV (not the raw files) in artifacts/audio-candidates/take-1, confirm usage rights, then run:
+
+```cmd
+python maze_audio.py approve --listened --rights-checked
+python main.py --theme journey
+```
+
+The candidate bank is not checked into Git. The shared Anubis audio lock does not cover every graphics job; operator must stop other GPU work first. No actual sound assets are included until generated and reviewed.
