@@ -8,6 +8,7 @@ from shaders import create_shader_program
 from landmarks import plan_thresholds, threshold_boxes
 from liminal import CEILING_HEIGHT,LAMP_BOTTOM,light_plan,wallpaper_pixels,carpet_pixels
 import math
+from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 
 ROOT = Path(__file__).resolve().parent
 
@@ -17,6 +18,7 @@ THEMES = {
     'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
+    'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
 }
 
 
@@ -58,6 +60,8 @@ class Renderer:
         self.skybox_texture = load_texture(ROOT/"textures/skybox.png",False)
         self.wallpaper_texture=texture_from_pixels(wallpaper_pixels())
         self.carpet_texture=texture_from_pixels(carpet_pixels())
+        self.moss_texture=texture_from_pixels(stone_pixels())
+        self.garden_texture=texture_from_pixels(ground_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
         # Six complete cube faces; winding isn't used because culling is off.
         corners = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
@@ -106,7 +110,12 @@ class Renderer:
             self.draw_offices(maze,end,seed)
             glEndList()
             return
-        glDisable(GL_TEXTURE_2D)
+        garden=self.theme_name=='overgrowth'
+        if garden:
+            glEnable(GL_TEXTURE_2D)
+            glBindTexture(GL_TEXTURE_2D,self.garden_texture)
+        else:
+            glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
             for x,cell in enumerate(row):
@@ -119,10 +128,12 @@ class Renderer:
                 else:
                     glColor3f(*self.theme['floor'][1])
                 for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    if garden:
+                        glTexCoord2f(dx+.5,dz+.5)
                     glVertex3f(x+dx,0,z+dz)
         glEnd()
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.wall_texture)
+        glBindTexture(GL_TEXTURE_2D,self.moss_texture if garden else self.wall_texture)
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
             for x,cell in enumerate(row):
@@ -146,8 +157,57 @@ class Renderer:
         glDisable(GL_TEXTURE_2D)
         if self.theme_name == 'sanctuary':
             self.draw_landmarks(maze,end,seed)
+        if garden:
+            self.draw_overgrowth(maze,end,seed)
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_overgrowth(self,maze,end,seed):
+        # Wall tops restore visible ruined masonry above the original corridor faces.
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.moss_texture)
+        glColor3f(.77,.83,.70)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,wall in enumerate(row):
+                if wall:
+                    for dx,dz in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                        glTexCoord2f(dx+.5,dz+.5)
+                        glVertex3f(x+dx,1.4,z+dz)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_TRIANGLES)
+        for vine in plan_vines(maze,seed):
+            for color,triangle in vine_mesh(vine):
+                glColor3f(*color)
+                for point in triangle:
+                    glVertex3f(*point)
+        glEnd()
+        # Angular foliage crowns use overlapping faceted ellipsoids, with
+        # a bounded silhouette and no transparent overdraw.
+        for x,z,h in courtyard_trees(maze,seed):
+            self.box((x,h/2,z),(.16,h,.16),(.29,.23,.15))
+            for ox,oz,y,radius in ((0,0,h,.67),(-.34,.1,h-.12,.43),(.31,-.12,h-.08,.49)):
+                glBegin(GL_TRIANGLES)
+                center=(x+ox,y,z+oz)
+                for i in range(10):
+                    a,b=math.tau*i/10,math.tau*(i+1)/10
+                    p=(center[0]+radius*math.cos(a),y,center[2]+radius*math.sin(a))
+                    q=(center[0]+radius*math.cos(b),y,center[2]+radius*math.sin(b))
+                    glColor3f(.20+.035*(i%3),.35+.045*(i%3),.16)
+                    for tri in (((center[0],y+.48,center[2]),p,q),((center[0],y-.30,center[2]),q,p)):
+                        for point in tri:
+                            glVertex3f(*point)
+                glEnd()
+        # A small engraved destination stone, flush with the ground.
+        x,z=end
+        glColor3f(.69,.76,.51)
+        glBegin(GL_TRIANGLES)
+        for i in range(8):
+            a,b=math.tau*i/8,math.tau*(i+1)/8
+            for p in ((x,.012,z),(x+.31*math.cos(a),.012,z+.31*math.sin(a)),(x+.31*math.cos(b),.012,z+.31*math.sin(b))):
+                glVertex3f(*p)
+        glEnd()
 
     def draw_offices(self,maze,end,seed):
         lamps,light=light_plan(maze,seed)
@@ -299,4 +359,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture])

@@ -29,7 +29,7 @@ def main(argv=None):
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","journey"),default="classic")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
@@ -59,7 +59,7 @@ def main(argv=None):
         camera = Camera()
         width,height = screen.get_size()
         camera.aspect_ratio = width/height
-        themes=("classic","twilight","sanctuary","backrooms") if args.theme=="journey" else (args.theme,)
+        themes=("classic","twilight","sanctuary","backrooms","overgrowth") if args.theme=="journey" else (args.theme,)
         chapter=0
         renderer = Renderer(camera,width,height,theme=themes[chapter])
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
