@@ -4,6 +4,8 @@ from config import WINDOW_SIZE, MAZE_DIMENSIONS, TARGET_FPS
 from maze_generator import generate_maze
 from pathfinding import find_path, explore_path
 from tour import Tour
+from landmarks import Passage
+import random
 
 
 def restart_maze(width, height, seed=None, mode='explore'):
@@ -18,13 +20,14 @@ def main(argv=None):
     parser.add_argument("--size",type=int,default=MAZE_DIMENSIONS[0])
     parser.add_argument("--fullscreen",action="store_true")
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","journey"),default="classic")
+    parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
     args = parser.parse_args(argv)
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
-    if args.frames < 0 or (args.capture and not args.frames):
+    if args.frames < 0 or ((args.capture or args.fixed_step) and not args.frames):
         parser.error("invalid frame/capture combination")
     import pygame
     from OpenGL.GL import glReadPixels,glGetError,GL_RGB,GL_UNSIGNED_BYTE,GL_NO_ERROR,glFinish,glPixelStorei,GL_PACK_ALIGNMENT
@@ -44,37 +47,45 @@ def main(argv=None):
         camera = Camera()
         width,height = screen.get_size()
         camera.aspect_ratio = width/height
-        renderer = Renderer(camera,width,height,theme=args.theme)
-        seed = args.seed
+        themes=("classic","twilight","sanctuary") if args.theme=="journey" else (args.theme,)
+        chapter=0
+        renderer = Renderer(camera,width,height,theme=themes[chapter])
+        seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
         maze,tour = restart_maze(args.size,args.size,seed,args.mode)
-        renderer.set_maze(maze,tour.path[-1])
+        renderer.set_maze(maze,tour.path[-1],seed)
+        passage=Passage()
         clock = pygame.time.Clock()
         frame = 0
         paused = False
         running = True
         while running:
             dt = min(clock.tick(TARGET_FPS)/1000,0.1)
+            if args.fixed_step:
+                dt=1/TARGET_FPS
             for event in pygame.event.get():
                 if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                     running = False
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                     paused = not paused
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                    if seed is not None:
-                        seed += 1
-                    maze,tour = restart_maze(args.size,args.size,seed,args.mode)
-                    renderer.set_maze(maze,tour.path[-1])
+                    passage.request(immediate=True)
             if not running:
                 break
             if not paused:
-                if tour.finished:
-                    if seed is not None:
-                        seed += 1
-                    maze,tour = restart_maze(args.size,args.size,seed,args.mode)
-                    renderer.set_maze(maze,tour.path[-1])
-                tour.advance(dt)
+                if passage.phase=="walk":
+                    if tour.finished:
+                        passage.request()
+                    else:
+                        tour.advance(dt)
+                if passage.advance(dt):
+                    seed+=1
+                    chapter=(chapter+1)%len(themes)
+                    renderer.set_theme(themes[chapter])
+                    maze,tour=restart_maze(args.size,args.size,seed,args.mode)
+                    renderer.set_maze(maze,tour.path[-1],seed)
+                    print(f"MAZE PASSAGE: {themes[chapter]} seed={seed}",flush=True)
             camera.follow(tour.position,tour.yaw)
-            renderer.render()
+            renderer.render(passage.opacity)
             frame += 1
             if args.frames and frame >= args.frames:
                 glFinish()
