@@ -8,6 +8,12 @@ from shaders import create_shader_program
 
 ROOT = Path(__file__).resolve().parent
 
+# Material palettes preserve original textures; twilight adds depth fog and cool masonry.
+THEMES = {
+    'classic': {'floor': ((.23,.24,.25),(.30,.31,.32)), 'wall': (1.,1.,1.), 'fog': None, 'sky': 1.0},
+    'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
+}
+
 
 def load_texture(path, repeat=True):
     image = pygame.image.load(str(path))
@@ -24,8 +30,9 @@ def load_texture(path, repeat=True):
 
 
 class Renderer:
-    def __init__(self,camera,width,height):
+    def __init__(self,camera,width,height,theme='classic'):
         self.camera = camera
+        self.theme = THEMES[theme]
         glViewport(0,0,width,height)
         glEnable(GL_DEPTH_TEST)
         glClearColor(0.12,0.15,0.21,1)
@@ -59,6 +66,7 @@ class Renderer:
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D,self.skybox_texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),self.theme["sky"])
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -79,9 +87,9 @@ class Renderer:
                 if (x,z)==end:
                     glColor3f(0.84,0.58,0.18)
                 elif (x+z)%2:
-                    glColor3f(0.23,0.24,0.25)
+                    glColor3f(*self.theme['floor'][0])
                 else:
-                    glColor3f(0.30,0.31,0.32)
+                    glColor3f(*self.theme['floor'][1])
                 for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
                     glVertex3f(x+dx,0,z+dz)
         glEnd()
@@ -101,7 +109,7 @@ class Renderer:
                     nx,nz=x+dx,z+dz
                     if not (0<=nx<width and 0<=nz<height and maze[nz][nx]==0):
                         continue
-                    glColor3f(shade,shade,shade)
+                    glColor3f(*(shade*c for c in self.theme['wall']))
                     for i,y,u,v in ((0,0,0,0),(1,0,1,0),(1,1.4,1,1),(0,1.4,0,1)):
                         ox,oz=corners[i]
                         glTexCoord2f(u,v)
@@ -118,7 +126,13 @@ class Renderer:
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
         glMatrixMode(GL_MODELVIEW)
         glLoadMatrixf(self.camera.get_view_matrix().flatten("F"))
+        if self.theme['fog'] is not None:
+            glFogfv(GL_FOG_COLOR,(*self.theme['fog'],1.0))
+            glFogi(GL_FOG_MODE,GL_EXP2)
+            glFogf(GL_FOG_DENSITY,0.065)
+            glEnable(GL_FOG)
         glCallList(self.display_list)
+        glDisable(GL_FOG)
 
     def close(self):
         glDeleteLists(self.display_list,1)

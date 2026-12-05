@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Space pauses/resumes; R generates another maze; Escape closes the window. Use `--fullscreen`, `--seed 95`, or `--size 41` (odd 5–201). The tour follows a connected path, turns at cell centers, and starts another maze after completion. It is a standalone application, not yet a Windows .scr installer.
+Space pauses/resumes; R generates another maze; Escape closes the window. Use `--fullscreen`, `--seed 95`, or `--size 41` (odd 5–201). The default explorer discovers corridors, remembers visited cells and physically backtracks from dead ends. Use `--mode direct` for the shortest route. Both turn at cell centers and start another maze after completion. `--theme twilight` uses cooler brick and floor tones, subdued sky and distance fog; the default classic palette remains unchanged. It is a standalone application, not yet a Windows .scr installer.
 
 ## Tests and native evidence
 
