@@ -10,6 +10,7 @@ from liminal import CEILING_HEIGHT,LAMP_BOTTOM,light_plan,wallpaper_pixels,carpe
 import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 from expedition import RELICS
+from astral import sky_pixels,marble_pixels,monuments,armillary_rings
 
 ROOT = Path(__file__).resolve().parent
 
@@ -20,6 +21,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
+    'observatory': {'floor': ((.45,.50,.64),(.61,.65,.76)), 'wall': (.70,.77,.93), 'fog': (.07,.10,.18), 'sky': 1.},
 }
 
 
@@ -63,6 +65,8 @@ class Renderer:
         self.carpet_texture=texture_from_pixels(carpet_pixels())
         self.moss_texture=texture_from_pixels(stone_pixels())
         self.garden_texture=texture_from_pixels(ground_pixels())
+        self.astral_sky=texture_from_pixels(sky_pixels())
+        self.marble_texture=texture_from_pixels(marble_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
         # Six complete cube faces; winding isn't used because culling is off.
         corners = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
@@ -89,7 +93,7 @@ class Renderer:
         glUniformMatrix4fv(glGetUniformLocation(self.program,"view"),1,GL_FALSE,
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
-        glBindTexture(GL_TEXTURE_2D,self.skybox_texture)
+        glBindTexture(GL_TEXTURE_2D,self.astral_sky if self.theme_name=='observatory' else self.skybox_texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
         glUniform1f(glGetUniformLocation(self.program,"brightness"),self.theme["sky"])
         glBindVertexArray(self.vao)
@@ -113,9 +117,10 @@ class Renderer:
             glEndList()
             return
         garden=self.theme_name=='overgrowth'
-        if garden:
+        astral=self.theme_name=='observatory'
+        if garden or astral:
             glEnable(GL_TEXTURE_2D)
-            glBindTexture(GL_TEXTURE_2D,self.garden_texture)
+            glBindTexture(GL_TEXTURE_2D,self.garden_texture if garden else self.marble_texture)
         else:
             glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
@@ -130,12 +135,12 @@ class Renderer:
                 else:
                     glColor3f(*self.theme['floor'][1])
                 for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
-                    if garden:
+                    if garden or astral:
                         glTexCoord2f(dx+.5,dz+.5)
                     glVertex3f(x+dx,0,z+dz)
         glEnd()
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.moss_texture if garden else self.wall_texture)
+        glBindTexture(GL_TEXTURE_2D,self.moss_texture if garden else self.marble_texture if astral else self.wall_texture)
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
             for x,cell in enumerate(row):
@@ -161,9 +166,44 @@ class Renderer:
             self.draw_landmarks(maze,end,seed)
         if garden:
             self.draw_overgrowth(maze,end,seed)
+        if astral:
+            self.draw_observatory(maze,end,seed)
         self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_observatory(self,maze,end,seed):
+        # Capped marble walls, brass pedestals and open celestial instruments.
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.marble_texture)
+        glColor3f(.57,.64,.82)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,wall in enumerate(row):
+                if wall:
+                    for dx,dz in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                        glTexCoord2f(dx+.5,dz+.5)
+                        glVertex3f(x+dx,1.4,z+dz)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        for x,z,angle in monuments(maze,seed):
+            self.box((x,1.49,z),(.48,.18,.48),(.42,.44,.58))
+            self.box((x,1.71,z),(.13,.30,.13),(.70,.50,.21))
+            for index,ring in enumerate(armillary_rings(x,z,angle)):
+                glColor3f(*((.94,.74,.32),(.71,.85,.96),(.82,.62,.29))[index])
+                glBegin(GL_QUAD_STRIP)
+                for p in ring:
+                    glVertex3f(*p)
+                glEnd()
+        x,z=end
+        for radius,color in ((.43,(.72,.56,.25)),(.31,(.53,.68,.91)),(.17,(.93,.77,.39))):
+            glColor3f(*color)
+            glBegin(GL_QUAD_STRIP)
+            for i in range(65):
+                angle=math.tau*i/64
+                for rr in (radius-.022,radius):
+                    glVertex3f(x+rr*math.cos(angle),.012,z+rr*math.sin(angle))
+            glEnd()
 
     @staticmethod
     def draw_relics(relics):
@@ -383,4 +423,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture])

@@ -26,6 +26,7 @@ CUES = {
     "overgrowth_bed": (24,24,2,True,"Quiet overgrown garden ruins, leaves stirring in light wind, distant soft birds and natural woodland air, continuous field recording without abrupt calls, voices or music"),
     "earth_left": (2,0.45,1,False,"One soft shoe contact on dry soil and a few fallen leaves, natural isolated close Foley near start"),
     "earth_right": (2,0.45,1,False,"One quiet shoe step on leaf litter and earth, slightly different crunch, natural isolated close Foley near start"),
+    "observatory_bed": (24,24,2,True,"Still open marble astronomical observatory at night, soft high-altitude wind and distant delicate architectural resonance, tranquil natural ambience, no speech, music or piercing tones"),
 }
 
 def digest(path):

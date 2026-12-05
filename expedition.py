@@ -86,6 +86,10 @@ class Expedition:
             self.pending_clears.append((self.chapter,self.theme))
             self.event("Labyrinth cleared","complete")
 
+    @property
+    def rare_found(self):
+        return any(RELICS[self.relics[p]][1]=='rare' for p in self.found)
+
     def snapshot(self,tour,phase,paused):
         # Local 25x25 crop, reveal only visited cells. No solution or unreached relic locations.
         x,z=tour.position
