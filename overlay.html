@@ -6,10 +6,11 @@
 .panel{background:rgba(12,18,21,.88);border:1px solid #6f8175;border-radius:9px;padding:14px 18px;box-shadow:0 4px 20px #0007}
 #head{position:absolute;top:30px;left:30px;min-width:370px}small{color:#9eb9a7;letter-spacing:.16em;font-size:12px}h1{font-size:26px;margin:4px 0 8px;letter-spacing:.04em}
 #stats{font-variant-numeric:tabular-nums;line-height:1.6;color:#d9e5dc}#mapbox{position:absolute;right:30px;top:30px;padding:12px}canvas{display:block;margin-top:10px;width:225px;height:225px}
-#events{position:absolute;bottom:32px;left:30px;max-width:640px;min-width:310px}.event{padding:5px 0;color:#dbe3dc}.rare{color:#d6abff}.uncommon{color:#85e4d0}.complete{color:#f3cd78}#status{color:#b8c9bd;font-size:14px}
+ #archive{position:absolute;right:30px;bottom:32px;min-width:260px}#archive[hidden]{display:none}#collection{font-size:15px;line-height:1.7}#goal{font-size:14px;color:#e0ca8d}#events{position:absolute;bottom:32px;left:30px;max-width:640px;min-width:310px}.event{padding:5px 0;color:#dbe3dc}.rare{color:#d6abff}.uncommon{color:#85e4d0}.complete{color:#f3cd78}#status{color:#b8c9bd;font-size:14px}
 </style></head><body>
 <div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><div id="stats"></div><div id="status">Waiting for local game feed</div></div>
 <div id="mapbox" class="panel"><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
+<div id="archive" class="panel" hidden><small>LIFETIME ARCHIVE</small><div id="collection"></div><div id="goal"></div></div>
 <div id="events" class="panel"><small>FIELD JOURNAL</small><div id="journal"></div></div>
 <script>
 const el=id=>document.getElementById(id), ctx=el('map').getContext('2d');
@@ -22,6 +23,9 @@ function draw(s){
  const unit=250/(s.map.radius*2+1), center=125;
  ctx.fillStyle='#658578';for(const [x,z] of s.map.cells)ctx.fillRect(center+(x-.5)*unit,center+(z-.5)*unit,unit-1,unit-1);
  const [x,z]=s.map.position;ctx.save();ctx.translate(center+x*unit,center+z*unit);ctx.rotate(s.map.yaw);ctx.fillStyle='#f5d37c';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();
+ const a=s.archive;el('archive').hidden=!a;
+ if(a){el('collection').textContent=a.cleared+' cleared · '+a.unique_relics+' unique relics / '+a.collection.rare+' rare';
+ const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
 async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';}finally{setTimeout(poll,500);}}

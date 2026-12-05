@@ -34,6 +34,9 @@ class Expedition:
         self.total_elapsed=0.
         self.events=[]
         self.serial=0
+        self.pending_discoveries=[]
+        self.pending_clears=[]
+        self.archive_summary=None
 
     def event(self,message,kind="info"):
         self.serial+=1
@@ -74,11 +77,13 @@ class Expedition:
                     self.found.add(p)
                     self.total_relics+=1
                     name,rarity,_=RELICS[self.relics[p]]
+                    self.pending_discoveries.append((self.theme,str(self.seed),len(self.maze[0]),len(self.maze),p[0],p[1],rarity,name))
                     self.event("Discovered "+name,rarity)
             self.cursor=i
         if tour.finished and not self.done:
             self.done=True
             self.completed+=1
+            self.pending_clears.append((self.chapter,self.theme))
             self.event("Labyrinth cleared","complete")
 
     def snapshot(self,tour,phase,paused):
@@ -86,12 +91,12 @@ class Expedition:
         x,z=tour.position
         cx,cz=round(x),round(z)
         radius=12
-        cells=[[a-cx,b-cz] for a,b in sorted(self.visited)
-               if abs(a-cx)<=radius and abs(b-cz)<=radius]
+        cells=[[dx,dz] for dx in range(-radius,radius+1) for dz in range(-radius,radius+1)
+               if (cx+dx,cz+dz) in self.visited]
         return {"schema":1,"chapter":self.chapter,"world":self.theme,
                 "seed":self.seed,"cleared":self.completed,"relics":self.total_relics,
                 "distance":round(self.total_distance,1),"seconds":round(self.total_elapsed,1),
                 "discovered":len(self.visited),"dead_ends":self.dead_ends,"junctions":self.junctions,
                 "phase":"paused" if paused else phase,"map":{"radius":radius,"cells":cells,
                 "position":[round(x-cx,3),round(z-cz,3)],"yaw":round(tour.yaw,4)},
-                "events":list(self.events)}
+                "events":list(self.events),"archive":self.archive_summary}
