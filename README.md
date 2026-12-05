@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -32,7 +32,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## Environmental soundscapes
 
-Optional reviewed local WAV bank: four world-specific environmental loops and two alternating footstep recordings for stone and carpet. Footsteps follow traveled distance; stationary turns do not add distance. The ambience fades with the existing world transition. No runtime generation or oscillator fallback. Missing assets or unavailable audio devices remain silent. Use `--silent`, `--volume 0.5` or `--audio-dir /path/to/bank` (or MAZE_AUDIO_DIR).
+Optional reviewed local WAV bank: five world-specific environmental loops and alternating footstep recordings for stone, carpet and earth. Footsteps follow traveled distance; stationary turns do not add distance. The ambience fades with the existing world transition. No runtime generation or oscillator fallback. Missing assets or unavailable audio devices remain silent. Use `--silent`, `--volume 0.5` or `--audio-dir /path/to/bank` (or MAZE_AUDIO_DIR).
 
 The offline authoring script adapts the locally exercised Rainline Stable Audio workflow. It requires the existing cached Stable Audio environment, ffmpeg, and an idle GPU; it does not install or download models. On Anubis, from the Maze checkout in Windows CMD, after stopping the game, Ollama and other GPU jobs:
 
@@ -48,3 +48,7 @@ python main.py --theme journey
 ```
 
 The candidate bank is not checked into Git. The shared Anubis audio lock does not cover every graphics job; operator must stop other GPU work first. No actual sound assets are included until generated and reviewed.
+
+### Overgrowth
+
+`--theme overgrowth` is a ruined open-air garden. Original mottled moss stone and earth textures, seeded climbing vines with individual pointed leaves, capped masonry and faceted tree crowns create a different silhouette. Vines occupy the outer 0.14 m wall margin; trees are rooted in existing solid cells and foliage clears walking height. The static geometry has explicit caps for larger mazes. Adds an optional reviewed woodland bed and earth footsteps to the offline audio plan. No external art is required for the new materials; these are stylized original assets, not photorealistic scans.

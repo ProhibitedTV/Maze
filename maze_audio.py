@@ -23,6 +23,9 @@ CUES = {
     "stone_right": (2,0.45,1,False,"One soft leather shoe contact on dry stone, slightly different weight, isolated Foley near start"),
     "carpet_left": (2,0.45,1,False,"One quiet shoe step on old office carpet, muffled sole contact, isolated natural Foley near start"),
     "carpet_right": (2,0.45,1,False,"One quiet shoe step on office carpet, slightly different muffled fabric contact, isolated natural Foley near start"),
+    "overgrowth_bed": (24,24,2,True,"Quiet overgrown garden ruins, leaves stirring in light wind, distant soft birds and natural woodland air, continuous field recording without abrupt calls, voices or music"),
+    "earth_left": (2,0.45,1,False,"One soft shoe contact on dry soil and a few fallen leaves, natural isolated close Foley near start"),
+    "earth_right": (2,0.45,1,False,"One quiet shoe step on leaf litter and earth, slightly different crunch, natural isolated close Foley near start"),
 }
 
 def digest(path):
