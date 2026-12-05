@@ -1,5 +1,6 @@
 """A* over orthogonally adjacent open cells."""
 import heapq
+import random
 
 
 def heuristic(a, b):
@@ -39,4 +40,34 @@ def find_path(start, end, maze):
                 cost[neighbor] = candidate
                 previous[neighbor] = current
                 heapq.heappush(frontier,(candidate+heuristic(neighbor,end),candidate,neighbor))
+    return []
+
+
+def explore_path(start, end, maze, *, seed=None):
+    """Depth-first exploration with physical backtracking, not shortest-path knowledge.
+
+    Only adjacent open cells are consulted at a junction. Every new cell is
+    marked visited, and exhausted branches are retraced one step at a time.
+    A finite connected maze reaches the destination within 2*(V-1) moves.
+    """
+    if not walkable(maze,start) or not walkable(maze,end):
+        return []
+    rng=random.Random(seed)
+    stack=[start]
+    route=[start]
+    seen={start}
+    while stack:
+        current=stack[-1]
+        if current==end:
+            return route
+        options=[p for p in find_neighbors(maze,current) if p not in seen]
+        if options:
+            next_cell=rng.choice(options)
+            seen.add(next_cell)
+            stack.append(next_cell)
+            route.append(next_cell)
+        else:
+            stack.pop()
+            if stack:
+                route.append(stack[-1])
     return []

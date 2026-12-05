@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'maze/restoration-foundation']
 permissions:
   contents: read
 jobs:
@@ -26,8 +26,9 @@ jobs:
           python -c "import ctypes.util; print('GL:',ctypes.util.find_library('GL')); from OpenGL.GL import glGetError"
           mkdir -p artifacts
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --frames 120 --capture artifacts/maze.png
+          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme twilight --frames 120 --capture artifacts/twilight.png
           python -c "import pygame; pygame.init(); s=pygame.image.load('artifacts/maze.png'); assert s.get_size()==(1280,720); a=pygame.surfarray.array3d(s); assert a.std()>8, 'blank capture'"
       - uses: actions/upload-artifact@v4
         with:
           name: maze-native-capture
-          path: artifacts/maze.png
+          path: artifacts/*.png
