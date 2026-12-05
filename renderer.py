@@ -9,6 +9,7 @@ from landmarks import plan_thresholds, threshold_boxes
 from liminal import CEILING_HEIGHT,LAMP_BOTTOM,light_plan,wallpaper_pixels,carpet_pixels
 import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
+from expedition import RELICS
 
 ROOT = Path(__file__).resolve().parent
 
@@ -102,12 +103,13 @@ class Renderer:
         self.theme_name=theme
         self.theme=THEMES[theme]
 
-    def set_maze(self,maze,end,seed=None):
+    def set_maze(self,maze,end,seed=None,relics=None):
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
         glNewList(self.display_list,GL_COMPILE)
         if self.theme_name=='backrooms':
             self.draw_offices(maze,end,seed)
+            self.draw_relics(relics or {})
             glEndList()
             return
         garden=self.theme_name=='overgrowth'
@@ -159,8 +161,30 @@ class Renderer:
             self.draw_landmarks(maze,end,seed)
         if garden:
             self.draw_overgrowth(maze,end,seed)
+        self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    @staticmethod
+    def draw_relics(relics):
+        # Inlaid compass-like floor glyphs: no obstruction, no animated distraction.
+        glDisable(GL_TEXTURE_2D)
+        for (x,z),kind in relics.items():
+            color=RELICS[kind][2]
+            glColor3f(*color)
+            glBegin(GL_QUAD_STRIP)
+            for i in range(33):
+                angle=math.tau*i/32
+                for radius in (.20,.23):
+                    glVertex3f(x+radius*math.cos(angle),.015,z+radius*math.sin(angle))
+            glEnd()
+            glBegin(GL_TRIANGLES)
+            for i in range(4+kind*2):
+                angle=math.tau*i/(4+kind*2)
+                for radius,theta in ((.17,angle),(.04,angle-.35),(.04,angle+.35)):
+                    glVertex3f(x+radius*math.cos(theta),.017,z+radius*math.sin(theta))
+            glEnd()
+        glColor3f(1,1,1)
 
     def draw_overgrowth(self,maze,end,seed):
         # Wall tops restore visible ruined masonry above the original corridor faces.
