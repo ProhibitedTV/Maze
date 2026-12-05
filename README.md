@@ -1,2 +1,23 @@
 # Maze
-An AI created codebase for creating a replica of the old Windows 95 maze screensaver (with cool enhancements)
+
+A recreation of the classic Windows 95 3D Maze screensaver with an autonomous corridor tour, original repository brick and sky textures, and a foundation for future visual improvements.
+
+## Run
+
+Requires Python 3.11 or 3.12 and an OpenGL 3.3 compatibility context (desktop graphics drivers). From the repository:
+
+```sh
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Space pauses/resumes; R generates another maze; Escape closes the window. Use `--fullscreen`, `--seed 95`, or `--size 41` (odd 5–201). The tour follows a connected path, turns at cell centers, and starts another maze after completion. It is a standalone application, not yet a Windows .scr installer.
+
+## Tests and native evidence
+
+```sh
+python -m unittest discover -s tests
+python main.py --seed 95 --frames 120 --capture maze.png
+```
+
+Hosted CI runs topology, path, timing and camera checks, then renders real frames under Mesa/Xvfb and uploads the PNG. Software-rendered evidence is not a benchmark of GPU performance. Existing textures are preserved as supplied; original provenance/redistribution rights have not been independently established.

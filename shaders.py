@@ -1,43 +1,38 @@
+"""Compile shaders with actionable failures and resource cleanup."""
+from pathlib import Path
 from OpenGL.GL import *
-import os
 
-def load_shader(shader_file):
-    with open(shader_file, 'r') as file:
-        shader_source = file.read()
-    return str.encode(shader_source)
 
-def compile_shader(source, shader_type):
-    shader = glCreateShader(shader_type)
-    glShaderSource(shader, source)
-    glCompileShader(shader)
-    if glGetShaderiv(shader, GL_COMPILE_STATUS) != GL_TRUE:
-        error = glGetShaderInfoLog(shader).decode('utf-8')
-        print(f"Shader compilation error: {error}")  # Print the compilation error
-        return None
-    return shader
+def compile_shader(source,shader_type):
+    shader=glCreateShader(shader_type)
+    try:
+        glShaderSource(shader,source)
+        glCompileShader(shader)
+        if not glGetShaderiv(shader,GL_COMPILE_STATUS):
+            raise RuntimeError(f"Shader compilation failed: {glGetShaderInfoLog(shader)!r}")
+        return shader
+    except Exception:
+        glDeleteShader(shader)
+        raise
 
-def create_shader_program(vertex_shader_path, fragment_shader_path):
-    vertex_source = load_shader(vertex_shader_path)
-    fragment_source = load_shader(fragment_shader_path)
-    
-    vertex_shader = compile_shader(vertex_source, GL_VERTEX_SHADER)
-    fragment_shader = compile_shader(fragment_source, GL_FRAGMENT_SHADER)
-    
-    if vertex_shader is None or fragment_shader is None:
-        print("Failed to compile one or more shaders.")
-        return None
 
-    shader_program = glCreateProgram()
-    glAttachShader(shader_program, vertex_shader)
-    glAttachShader(shader_program, fragment_shader)
-    glLinkProgram(shader_program)
-
-    if glGetProgramiv(shader_program, GL_LINK_STATUS) != GL_TRUE:
-        error = glGetProgramInfoLog(shader_program).decode('utf-8')
-        print(f"Shader linking error: {error}")  # Print the linking error
-        return None
-
-    glDeleteShader(vertex_shader)
-    glDeleteShader(fragment_shader)
-
-    return shader_program
+def create_shader_program(vertex_shader_path,fragment_shader_path):
+    shaders=[]
+    program=None
+    try:
+        for path,kind in ((vertex_shader_path,GL_VERTEX_SHADER),(fragment_shader_path,GL_FRAGMENT_SHADER)):
+            shaders.append(compile_shader(Path(path).read_text(encoding="utf-8"),kind))
+        program=glCreateProgram()
+        for shader in shaders:
+            glAttachShader(program,shader)
+        glLinkProgram(program)
+        if not glGetProgramiv(program,GL_LINK_STATUS):
+            raise RuntimeError(f"Shader link failed: {glGetProgramInfoLog(program)!r}")
+        return program
+    except Exception:
+        if program is not None:
+            glDeleteProgram(program)
+        raise
+    finally:
+        for shader in shaders:
+            glDeleteShader(shader)
