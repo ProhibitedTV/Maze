@@ -5,11 +5,14 @@ from maze_generator import generate_maze
 from pathfinding import find_path, explore_path
 from tour import Tour
 from landmarks import Passage
+from liminal import open_rooms
 import random
 
 
-def restart_maze(width, height, seed=None, mode='explore'):
+def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
     maze,start,end = generate_maze(width,height,seed=seed)
+    if theme=='backrooms':
+        open_rooms(maze,seed)
     path = explore_path(start,end,maze,seed=seed) if mode == 'explore' else find_path(start,end,maze)
     return maze,Tour(path)
 
@@ -20,7 +23,7 @@ def main(argv=None):
     parser.add_argument("--size",type=int,default=MAZE_DIMENSIONS[0])
     parser.add_argument("--fullscreen",action="store_true")
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","journey"),default="classic")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
@@ -47,11 +50,11 @@ def main(argv=None):
         camera = Camera()
         width,height = screen.get_size()
         camera.aspect_ratio = width/height
-        themes=("classic","twilight","sanctuary") if args.theme=="journey" else (args.theme,)
+        themes=("classic","twilight","sanctuary","backrooms") if args.theme=="journey" else (args.theme,)
         chapter=0
         renderer = Renderer(camera,width,height,theme=themes[chapter])
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
-        maze,tour = restart_maze(args.size,args.size,seed,args.mode)
+        maze,tour = restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
         renderer.set_maze(maze,tour.path[-1],seed)
         passage=Passage()
         clock = pygame.time.Clock()
@@ -81,7 +84,7 @@ def main(argv=None):
                     seed+=1
                     chapter=(chapter+1)%len(themes)
                     renderer.set_theme(themes[chapter])
-                    maze,tour=restart_maze(args.size,args.size,seed,args.mode)
+                    maze,tour=restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
                     renderer.set_maze(maze,tour.path[-1],seed)
                     print(f"MAZE PASSAGE: {themes[chapter]} seed={seed}",flush=True)
             camera.follow(tour.position,tour.yaw)
