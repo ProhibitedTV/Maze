@@ -1,188 +1,128 @@
+"""Compatibility-profile renderer: static exposed wall faces and rotating sky."""
+import ctypes
+from pathlib import Path
 import pygame
-from OpenGL.GL import *
-from OpenGL.GLU import *
-from shaders import create_shader_program
 import numpy as np
+from OpenGL.GL import *
+from shaders import create_shader_program
 
-def load_texture(image_path):
-    textureSurface = pygame.image.load(image_path)
-    textureData = pygame.image.tostring(textureSurface, "RGBA", 1)
-    width = textureSurface.get_width()
-    height = textureSurface.get_height()
+ROOT = Path(__file__).resolve().parent
 
-    textureID = glGenTextures(1)
-    glBindTexture(GL_TEXTURE_2D, textureID)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, textureData)
 
-    return textureID
+def load_texture(path, repeat=True):
+    image = pygame.image.load(str(path))
+    texture = glGenTextures(1)
+    glBindTexture(GL_TEXTURE_2D,texture)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT)
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT if repeat else GL_CLAMP_TO_EDGE)
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,*image.get_size(),0,GL_RGBA,GL_UNSIGNED_BYTE,
+                 pygame.image.tostring(image,"RGBA",True))
+    glGenerateMipmap(GL_TEXTURE_2D)
+    return texture
+
 
 class Renderer:
-    def __init__(self, camera):
+    def __init__(self,camera,width,height):
         self.camera = camera
-        self.wall_texture = load_texture("textures/bricks.png")
-        self.skybox_texture = load_texture("textures/skybox.png")
-        self.skybox_shader_program = self.load_skybox_shader_program()
-        self.skybox_vao = self.setup_skybox_geometry()
-
-    def load_skybox_shader_program(self):
-        vertex_shader_path = 'shaders/skybox.vert'
-        fragment_shader_path = 'shaders/skybox.frag'
-        return create_shader_program(vertex_shader_path, fragment_shader_path)
-
-    def setup_skybox_geometry(self):
-        # Skybox vertices (a simple cube)
-        skybox_vertices = np.array([
-            -1.0,  1.0, -1.0,
-            -1.0, -1.0, -1.0,
-             1.0, -1.0, -1.0,
-             1.0, -1.0, -1.0,
-             1.0,  1.0, -1.0,
-            -1.0,  1.0, -1.0,
-
-            -1.0, -1.0,  1.0,
-            -1.0, -1.0, -1.0,
-            -1.0,  1.0, -1.0,
-            -1.0,  1.0, -1.0,
-            -1.0,  1.0,  1.0,
-            -1.0, -1.0,  1.0,
-
-             1.0, -1.0, -1.0,
-             1.0, -1.0,  1.0,
-             1.0,  1.0,  1.0,
-             1.0,  1.0,  1.0,
-             1.0,  1.0, -1.0,
-             1.0, -1.0, -1.0,
-
-            -1.0, -1.0,  1.0,
-            -1.0,  1.0,  1.0,
-             1.0,  1.0,  1.0,
-             1.0,  1.0,  1.0,
-             1.0, -1.0,  1.0,
-            -1.0, -1.0,  1.0,
-
-            -1.0,  1.0, -1.0,
-             1.0,  1.0, -1.0,
-             1.0,  1.0,  1.0,
-             1.0,  1.0,  1.0,
-            -1.0,  1.0,  1.0,
-            -1.0,  1.0, -1.0,
-
-            -1.0, -1.0, -1.0,
-            -1.0, -1.0,  1.0,
-             1.0, -1.0, -1.0,
-             1.0, -1.0, -1.0,
-            -1.0, -1.0,  1.0,
-             1.0, -1.0,  1.0
-        ], dtype=np.float32)
-
-        # Create VAO and VBO
-        vao = glGenVertexArrays(1)
-        vbo = glGenBuffers(1)
-        
-        glBindVertexArray(vao)
-        glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, skybox_vertices.nbytes, skybox_vertices, GL_STATIC_DRAW)
-        
-        # Position attribute
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * skybox_vertices.itemsize, ctypes.c_void_p(0))
+        glViewport(0,0,width,height)
+        glEnable(GL_DEPTH_TEST)
+        glClearColor(0.12,0.15,0.21,1)
+        self.wall_texture = load_texture(ROOT/"textures/bricks.png")
+        self.skybox_texture = load_texture(ROOT/"textures/skybox.png",False)
+        self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
+        # Six complete cube faces; winding isn't used because culling is off.
+        corners = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
+                   (-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
+        faces = [(0,1,2,3),(4,7,6,5),(0,4,5,1),(3,2,6,7),(0,3,7,4),(1,5,6,2)]
+        vertices = np.array([corners[f[i]] for f in faces for i in (0,1,2,0,2,3)],dtype=np.float32)
+        self.vao = glGenVertexArrays(1)
+        self.vbo = glGenBuffers(1)
+        glBindVertexArray(self.vao)
+        glBindBuffer(GL_ARRAY_BUFFER,self.vbo)
+        glBufferData(GL_ARRAY_BUFFER,vertices.nbytes,vertices,GL_STATIC_DRAW)
+        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,ctypes.c_void_p(0))
         glEnableVertexAttribArray(0)
-        
-        glBindBuffer(GL_ARRAY_BUFFER, 0)
         glBindVertexArray(0)
-        
-        return vao
+        glBindBuffer(GL_ARRAY_BUFFER,0)
+        self.display_list = glGenLists(1)
 
-    def render_skybox(self):
-        glUseProgram(self.skybox_shader_program)
-        glDepthMask(GL_FALSE)  # Disable depth write
-        glBindVertexArray(self.skybox_vao)
-        
-        projection_location = glGetUniformLocation(self.skybox_shader_program, 'projection')
-        view_location = glGetUniformLocation(self.skybox_shader_program, 'view')
-        
-        # Assuming get_projection_matrix() and get_view_matrix_without_translation() return numpy arrays
-        glUniformMatrix4fv(projection_location, 1, GL_FALSE, self.camera.get_projection_matrix().flatten('F'))
-        glUniformMatrix4fv(view_location, 1, GL_FALSE, self.camera.get_view_matrix_without_translation().flatten('F'))
-
-        # Bind skybox texture
+    def sky(self):
+        glUseProgram(self.program)
+        glDepthMask(GL_FALSE)
+        glDepthFunc(GL_LEQUAL)
+        glUniformMatrix4fv(glGetUniformLocation(self.program,"projection"),1,GL_FALSE,
+                           self.camera.get_projection_matrix().flatten("F"))
+        glUniformMatrix4fv(glGetUniformLocation(self.program,"view"),1,GL_FALSE,
+                           self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
-        glBindTexture(GL_TEXTURE_2D, self.skybox_texture)
-        
-        glDrawArrays(GL_TRIANGLES, 0, 36)  # 6 faces * 2 triangles per face * 3 vertices per triangle
+        glBindTexture(GL_TEXTURE_2D,self.skybox_texture)
+        glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
+        glBindVertexArray(self.vao)
+        glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
-        glDepthMask(GL_TRUE)  # Enable depth write
-        
+        glDepthFunc(GL_LESS)
+        glDepthMask(GL_TRUE)
         glUseProgram(0)
-        
-    def setup_camera(self):
-        """Setup the camera view."""
+
+    def set_maze(self,maze,end):
+        # Rebuild only on maze changes. Grid and camera use identical cell centers.
+        height,width=len(maze),len(maze[0])
+        glNewList(self.display_list,GL_COMPILE)
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,cell in enumerate(row):
+                if cell:
+                    continue
+                if (x,z)==end:
+                    glColor3f(0.84,0.58,0.18)
+                elif (x+z)%2:
+                    glColor3f(0.23,0.24,0.25)
+                else:
+                    glColor3f(0.30,0.31,0.32)
+                for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glVertex3f(x+dx,0,z+dz)
+        glEnd()
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.wall_texture)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,cell in enumerate(row):
+                if not cell:
+                    continue
+                # Emit only corridor-facing vertical surfaces, with gentle directional shading.
+                for dx,dz,corners,shade in (
+                    (0,-1,((-0.5,-0.5),(0.5,-0.5)),0.82),
+                    (0,1,((0.5,0.5),(-0.5,0.5)),0.82),
+                    (-1,0,((-0.5,0.5),(-0.5,-0.5)),0.65),
+                    (1,0,((0.5,-0.5),(0.5,0.5)),0.65)):
+                    nx,nz=x+dx,z+dz
+                    if not (0<=nx<width and 0<=nz<height and maze[nz][nx]==0):
+                        continue
+                    glColor3f(shade,shade,shade)
+                    for i,y,u,v in ((0,0,0,0),(1,0,1,0),(1,1.4,1,1),(0,1.4,0,1)):
+                        ox,oz=corners[i]
+                        glTexCoord2f(u,v)
+                        glVertex3f(x+ox,y,z+oz)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glColor3f(1,1,1)
+        glEndList()
+
+    def render(self):
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
+        self.sky()
         glMatrixMode(GL_PROJECTION)
-        glLoadIdentity()
-        gluPerspective(45, (800 / 600), 0.1, 50.0)
+        glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
         glMatrixMode(GL_MODELVIEW)
-        glLoadIdentity()
-        gluLookAt(
-            self.camera.position[0], self.camera.position[1], self.camera.position[2],
-            self.camera.look_at[0], self.camera.look_at[1], self.camera.look_at[2],
-            0, 1, 0
-        )
+        glLoadMatrixf(self.camera.get_view_matrix().flatten("F"))
+        glCallList(self.display_list)
 
-    def draw_textured_cube(self, position):
-        """Draw a textured cube at the specified position."""
-        glBindTexture(GL_TEXTURE_2D, self.wall_texture)
-
-        glBegin(GL_QUADS)  # Start drawing quads
-    
-        # Front face
-        glTexCoord2f(0, 0); glVertex3f(-0.5 + position[0], -0.5,  0.5 + position[2])
-        glTexCoord2f(1, 0); glVertex3f( 0.5 + position[0], -0.5,  0.5 + position[2])
-        glTexCoord2f(1, 1); glVertex3f( 0.5 + position[0],  0.5,  0.5 + position[2])
-        glTexCoord2f(0, 1); glVertex3f(-0.5 + position[0],  0.5,  0.5 + position[2])
-
-        # Back face
-        glTexCoord2f(1, 0); glVertex3f(-0.5 + position[0], -0.5, -0.5 + position[2])
-        glTexCoord2f(1, 1); glVertex3f(-0.5 + position[0],  0.5, -0.5 + position[2])
-        glTexCoord2f(0, 1); glVertex3f( 0.5 + position[0],  0.5, -0.5 + position[2])
-        glTexCoord2f(0, 0); glVertex3f( 0.5 + position[0], -0.5, -0.5 + position[2])
-
-        # Top face
-        glTexCoord2f(0, 1); glVertex3f(-0.5 + position[0],  0.5, -0.5 + position[2])
-        glTexCoord2f(0, 0); glVertex3f(-0.5 + position[0],  0.5,  0.5 + position[2])
-        glTexCoord2f(1, 0); glVertex3f( 0.5 + position[0],  0.5,  0.5 + position[2])
-        glTexCoord2f(1, 1); glVertex3f( 0.5 + position[0],  0.5, -0.5 + position[2])
-
-        # Bottom face
-        glTexCoord2f(1, 1); glVertex3f(-0.5 + position[0], -0.5, -0.5 + position[2])
-        glTexCoord2f(0, 1); glVertex3f( 0.5 + position[0], -0.5, -0.5 + position[2])
-        glTexCoord2f(0, 0); glVertex3f( 0.5 + position[0], -0.5,  0.5 + position[2])
-        glTexCoord2f(1, 0); glVertex3f(-0.5 + position[0], -0.5,  0.5 + position[2])
-
-        # Right face
-        glTexCoord2f(1, 0); glVertex3f( 0.5 + position[0], -0.5, -0.5 + position[2])
-        glTexCoord2f(1, 1); glVertex3f( 0.5 + position[0],  0.5, -0.5 + position[2])
-        glTexCoord2f(0, 1); glVertex3f( 0.5 + position[0],  0.5,  0.5 + position[2])
-        glTexCoord2f(0, 0); glVertex3f( 0.5 + position[0], -0.5,  0.5 + position[2])
-
-        # Left face
-        glTexCoord2f(0, 0); glVertex3f(-0.5 + position[0], -0.5, -0.5 + position[2])
-        glTexCoord2f(1, 0); glVertex3f(-0.5 + position[0], -0.5,  0.5 + position[2])
-        glTexCoord2f(1, 1); glVertex3f(-0.5 + position[0],  0.5,  0.5 + position[2])
-        glTexCoord2f(0, 1); glVertex3f(-0.5 + position[0],  0.5, -0.5 + position[2])
-
-        glEnd()  # End drawing quads
-
-    def render(self, maze):
-        """Render the maze."""
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
-        self.setup_camera()
-        self.render_skybox()
-        glEnable(GL_TEXTURE_2D)  # Enable texturing
-        
-        for y, row in enumerate(maze):
-            for x, cell in enumerate(row):
-                if cell == 1:  # If the cell is a wall, draw a textured cube
-                    self.draw_textured_cube((x - len(row) // 2, 0, y - len(maze) // 2))
-                    
-        glDisable(GL_TEXTURE_2D)  # Disable texturing after drawing the maze
+    def close(self):
+        glDeleteLists(self.display_list,1)
+        glDeleteBuffers(1,[self.vbo])
+        glDeleteVertexArrays(1,[self.vao])
+        glDeleteProgram(self.program)
+        glDeleteTextures([self.wall_texture,self.skybox_texture])

@@ -1,62 +1,94 @@
-import pygame
-from OpenGL.GL import *
-from renderer import Renderer
+"""Autonomous retro maze screensaver."""
+import argparse
+from config import WINDOW_SIZE, MAZE_DIMENSIONS, TARGET_FPS
 from maze_generator import generate_maze
-from camera import Camera
 from pathfinding import find_path
+from tour import Tour
 
-def lerp(start, end, t):
-    """Linearly interpolate between start and end points."""
-    return start + t * (end - start)
 
-def restart_maze():
-    # Assuming generate_maze returns a maze and start/end points
-    maze, start, end = generate_maze(21, 21)  # Adjust dimensions as necessary
-    path = find_path(start, end, maze)  # Calculate a path through the maze
-    return maze, path, 0  # Return the maze, the calculated path, and reset the path index to 0
+def restart_maze(width, height, seed=None):
+    maze,start,end = generate_maze(width,height,seed=seed)
+    return maze,Tour(find_path(start,end,maze))
 
-def main():
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed",type=int)
+    parser.add_argument("--size",type=int,default=MAZE_DIMENSIONS[0])
+    parser.add_argument("--fullscreen",action="store_true")
+    parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
+    parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
+    args = parser.parse_args(argv)
+    if args.size < 5 or args.size > 201 or args.size % 2 == 0:
+        parser.error("--size must be odd, 5 through 201")
+    if args.frames < 0 or (args.capture and not args.frames):
+        parser.error("invalid frame/capture combination")
+    import pygame
+    from OpenGL.GL import glReadPixels,glGetError,GL_RGB,GL_UNSIGNED_BYTE,GL_NO_ERROR,glFinish,glPixelStorei,GL_PACK_ALIGNMENT
+    from camera import Camera
+    from renderer import Renderer
     pygame.init()
-    screen = pygame.display.set_mode((800, 600), pygame.DOUBLEBUF|pygame.OPENGL)
-    pygame.display.set_caption('3D Maze Screensaver')
+    renderer = None
+    try:
+        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
+        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION,3)
+        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK,pygame.GL_CONTEXT_PROFILE_COMPATIBILITY)
+        flags = pygame.DOUBLEBUF | pygame.OPENGL
+        if args.fullscreen:
+            flags |= pygame.FULLSCREEN
+        screen = pygame.display.set_mode(WINDOW_SIZE,flags,vsync=1)
+        pygame.display.set_caption("3D Maze")
+        camera = Camera()
+        width,height = screen.get_size()
+        camera.aspect_ratio = width/height
+        renderer = Renderer(camera,width,height)
+        seed = args.seed
+        maze,tour = restart_maze(args.size,args.size,seed)
+        renderer.set_maze(maze,tour.path[-1])
+        clock = pygame.time.Clock()
+        frame = 0
+        paused = False
+        running = True
+        while running:
+            dt = min(clock.tick(TARGET_FPS)/1000,0.1)
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
+                    running = False
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                    paused = not paused
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                    if seed is not None:
+                        seed += 1
+                    maze,tour = restart_maze(args.size,args.size,seed)
+                    renderer.set_maze(maze,tour.path[-1])
+            if not running:
+                break
+            if not paused:
+                if tour.finished:
+                    if seed is not None:
+                        seed += 1
+                    maze,tour = restart_maze(args.size,args.size,seed)
+                    renderer.set_maze(maze,tour.path[-1])
+                tour.advance(dt)
+            camera.follow(tour.position,tour.yaw)
+            renderer.render()
+            frame += 1
+            if args.frames and frame >= args.frames:
+                glFinish()
+                if glGetError() != GL_NO_ERROR:
+                    raise RuntimeError("OpenGL smoke test reported an error")
+                if args.capture:
+                    glPixelStorei(GL_PACK_ALIGNMENT,1)
+                    pixels=glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE)
+                    pygame.image.save(pygame.image.frombytes(pixels,(width,height),"RGB",True),args.capture)
+                print(f"MAZE SMOKE PASS: {frame} frames, {width}x{height}")
+                break
+            pygame.display.flip()
+    finally:
+        if renderer is not None:
+            renderer.close()
+        pygame.quit()
 
-    glEnable(GL_DEPTH_TEST)
-
-    camera = Camera()
-    renderer = Renderer(camera)
-    
-    maze, path, path_index = restart_maze()  # Initialize the maze and path
-
-    # Initialize interpolation variables
-    t = 0.0
-    interpolation_speed = 0.05  # Adjust as needed for smoother movement
-    
-    running = True
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-
-        if path and path_index < len(path) - 1:
-            current_point = path[path_index]
-            next_point = path[path_index + 1]
-            camera.position[0] = lerp(current_point[0], next_point[0], t)  # X-axis
-            camera.position[2] = lerp(current_point[1], next_point[1], t)  # Z-axis (assuming Y is up)
-            t += interpolation_speed
-            if t >= 1.0:
-                t = 0.0
-                path_index += 1
-        else:
-            maze, path, path_index = restart_maze()  # Reset when reaching the end
-            t = 0.0
-
-        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        renderer.render(maze)
-
-        pygame.display.flip()
-        pygame.time.wait(10)
-
-    pygame.quit()
 
 if __name__ == "__main__":
     main()
