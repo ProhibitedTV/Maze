@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -16,12 +16,14 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth libgl1 libgl1-mesa-dri libglx-mesa0
+      - run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth libgl1 libgl1-mesa-dri libglx-mesa0 libgl-dev
       - name: Render real OpenGL frames
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           SDL_AUDIODRIVER: dummy
         run: |
+          ldconfig -p | grep -E 'libGL(X)?\.so'
+          python -c "import ctypes.util; print('GL:',ctypes.util.find_library('GL')); from OpenGL.GL import glGetError"
           mkdir -p artifacts
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --frames 120 --capture artifacts/maze.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme twilight --frames 120 --capture artifacts/twilight.png
