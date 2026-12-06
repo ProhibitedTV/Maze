@@ -68,3 +68,7 @@ In `--theme journey --broadcast`, reaching a rare Astral Fragment and then actua
 ### Audience world polls
 
 Start `python main.py --theme journey --broadcast --audience-polls`. The OBS overlay offers three ordinary destinations each chapter. Run a poll using your stream's own moderation tools, then focus the Maze window and press 1, 2 or 3 to record the winning option (0 clears it). No automatic vote counts or Twitch credentials are used. The game honors the choice only after a completed labyrinth; a manual R skip discards it. A rare Observatory detour takes priority, retaining the chosen ordinary world for the return. No poll is shown inside the Observatory. Without a selection the normal rotation continues. No control endpoint was added to the local read-only spectator server. This is operator-mediated voting, not a Twitch API integration.
+
+### Mysterious encounters
+
+Broadcast mode can present a silent hooded wanderer in a seeded subset of mazes. The figure is placed only on a verified straight segment of the actual route, remains depth-tested against architecture, and dissolves before the explorer reaches it. At most one appearance per maze; not every maze has a suitable sightline. The field journal records a rendered presentation, not whether a human viewer noticed it. The figure is stylized geometry, not an autonomous character or a collision obstacle. Use --no-encounters for a purely peaceful broadcast. The finite rehearsal option --encounter-capture PATH writes a real frame while the figure is visible and fails if none was captured.
