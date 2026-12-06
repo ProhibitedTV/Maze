@@ -57,8 +57,7 @@ def plan_plants(maze,seed):
     # A readable entrance; distribute remaining detail across the whole maze.
     faces.sort(key=lambda p:abs(p[0]-1)+abs(p[1]-1)>3)
     ferns=tuple(Fern(*p,rng.randrange(2**31)) for p in faces[:MAX_FERNS])
-    candidates=sorted({(x+dx,z+dz) for x,z,dx,dz in faces
-                       if 0<x+dx<len(maze[0])-1 and 0<z+dz<len(maze)-1})
+    candidates=sorted({(x+dx,z+dz) for x,z,dx,dz in faces})
     rng.shuffle(candidates)
     candidates.sort(key=lambda p:abs(p[0]-1)+abs(p[1]-1)>4)
     chosen=set()
