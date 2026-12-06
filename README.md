@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -56,6 +56,10 @@ Use `--theme poolrooms` to explore an original liminal indoor pool complex, also
 ### Endless Hotel
 
 Use `--theme hotel` for an original enclosed hotel labyrinth with patterned burgundy carpet, warm striped wallpaper, recessed guest-room fronts, brass plates and luminous wall sconces. Doors are shallow decorative geometry (not enterable); they never change route topology. Seeded door placement is capped at 1,200 fixtures, with warm slow atmosphere and optional reviewed hotel room tone. Existing carpet footsteps are reused. The Late Checkout milestone records a completed hotel chapter.
+
+### Dead Mall
+
+Use `--theme mall` for an original deserted shopping complex with a seeded three-cell-wide main concourse, larger atriums, tall ceilings, terrazzo tiles, pastel storefront fascia, dark display windows, metal shutters and broad ceiling lights. Storefronts are decorative wall-bound geometry, not functioning stores or glass reflections. No real brands are depicted. The concourse and atriums carve only interior walls of the connected maze, keeping all original routes and the sealed boundary. The seed caps the number of shops at 512; walking geometry stays clear. The After Hours archive milestone, audience choice and optional reviewed mall ambience are integrated. Existing stone footsteps are reused.
 
 ### Dynamic atmosphere
 

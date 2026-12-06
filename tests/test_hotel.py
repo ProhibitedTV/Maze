@@ -35,6 +35,7 @@ class HotelTests(unittest.TestCase):
     def test_hotel_rotation_and_poll(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"hotel"),"hotel")
+        self.assertEqual(j.advance(True,False),"mall")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()
         p.begin("poolrooms",1)
