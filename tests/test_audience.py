@@ -25,6 +25,7 @@ class AudienceTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False,"overgrowth"),"overgrowth")
         self.assertEqual(j.advance(True,False,SECRET_WORLD),"poolrooms")
         self.assertEqual(j.advance(True,False),"hotel")
+        self.assertEqual(j.advance(True,False),"mall")
         self.assertEqual(j.advance(True,False),"classic")
         self.assertEqual(Journey("classic",True).advance(True,False,"overgrowth"),"classic")
 
