@@ -22,7 +22,7 @@ def tile_pixels(size=128):
     edge=np.minimum.reduce((x%step,y%step,step-1-x%step,step-1-y%step))
     grain=rng.normal(0,1.2,(size,size))
     glaze=2*np.cos(x*2*np.pi/size)+2*np.sin(y*2*np.pi/size)
-    shade=rng.uniform(-5,5,(4,4))[y//step,x//step]
+    shade=rng.uniform(-5,5,(4,4))[(y//step)%4,(x//step)%4]
     base=np.array([211,224,220])[None,None,:]+(grain+glaze+shade)[:,:,None]
     base=np.where((edge<2)[:,:,None],np.array([116,145,145])+grain[:,:,None]*2,base)
     base=np.where((edge==2)[:,:,None],base*.88,base)
