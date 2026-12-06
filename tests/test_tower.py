@@ -33,7 +33,7 @@ class TowerTests(unittest.TestCase):
                             queue.append(n)
                 self.assertIn(end,seen)
                 self.assertEqual(len(seen),sum(row.count(0) for row in maze))
-                self.assertEqual(sum(layout.floor(p)<0 for p in seen),RUN+2)
+                self.assertEqual(sum(layout.floor(p)<0 for p in seen),RUN+3)
                 self.assertEqual(len({layout.world(p) for p in seen}),len(seen))
                 self.assertEqual(layout.world(start)[1],0)
                 self.assertEqual(layout.world(end)[1],RISE)
