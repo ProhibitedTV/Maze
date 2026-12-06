@@ -43,3 +43,23 @@ def reflection_matrix():
     matrix[1,1]=-1.
     matrix[1,3]=2*WATER
     return matrix
+
+
+def caustic_faces(maze):
+    """Only the exact visible basin floor and bordering wall/riser faces.
+
+    Full wall quads match the opaque depth pass; the shader clips at WATER.
+    No dry floor, ceiling, relic or water surface is emitted.
+    """
+    wet=wet_cells(maze)
+    for x,z in sorted(wet):
+        yield tuple((x+a,BASIN,z+b) for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)))
+        for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+            n=(x+dx,z+dz)
+            wall=maze[n[1]][n[0]]
+            if not wall and n in wet:
+                continue
+            top=CEILING if wall else 0.
+            a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+            b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+            yield tuple((px,y,pz) for (px,pz),y in ((a,BASIN),(b,BASIN),(b,top),(a,top)))
