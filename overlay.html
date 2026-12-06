@@ -8,20 +8,26 @@
 #stats{font-variant-numeric:tabular-nums;line-height:1.6;color:#d9e5dc}#mapbox{position:absolute;right:30px;top:30px;padding:12px}canvas{display:block;margin-top:10px;width:225px;height:225px}
  #archive{position:absolute;right:30px;bottom:32px;min-width:260px}#archive[hidden]{display:none}#collection{font-size:15px;line-height:1.7}#goal{font-size:14px;color:#e0ca8d}#events{position:absolute;bottom:32px;left:30px;max-width:640px;min-width:310px}.event{padding:5px 0;color:#dbe3dc}.rare{color:#d6abff}.encounter{color:#8fd7d3;font-style:italic}.uncommon{color:#85e4d0}.complete{color:#f3cd78}#status{color:#b8c9bd;font-size:14px}
 #highlight{font-size:13px;color:#e0ca8d;margin-top:6px}#highlight[hidden]{display:none}
-#poll{position:absolute;right:30px;top:325px;width:250px}#poll[hidden]{display:none}.choice{font-size:15px;padding:5px 0}.selected{color:#f3cd78;font-weight:700}#pollstatus{font-size:12px;color:#b8c9bd;margin-top:7px}
+#poll{position:absolute;right:30px;top:325px;width:250px}#poll[hidden]{display:none}.choice{font-size:15px;padding:5px 0}.selected{color:#f3cd78;font-weight:700}#pollstatus{font-size:15px;line-height:1.35;color:#e0ca8d;margin-top:8px}
+#mission{font-size:17px;line-height:1.4;margin:0 0 8px;color:#f3cd78}
+#head{width:415px;min-width:0}#poll{width:275px}.choice{font-size:17px}#events{max-width:560px}
+#mapbox[hidden],#events[hidden]{display:none}
 </style></head><body>
-<div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><div id="stats"></div><div id="status">Waiting for local game feed</div><div id="highlight" hidden></div></div>
-<div id="mapbox" class="panel"><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
+<div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><p id="mission">An autonomous explorer searches for relics and the exit.</p><div id="stats"></div><div id="status">Waiting for local game feed</div><div id="highlight" hidden></div></div>
+<div id="mapbox" class="panel" hidden><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
 <div id="poll" class="panel" hidden><small>CHOOSE THE NEXT WORLD</small><div id="choices"></div><div id="pollstatus"></div></div>
 <div id="archive" class="panel" hidden><small>LIFETIME ARCHIVE</small><div id="collection"></div><div id="goal"></div></div>
-<div id="events" class="panel"><small>FIELD JOURNAL</small><div id="journal"></div></div>
+<div id="events" class="panel" hidden><small>FIELD JOURNAL</small><div id="journal"></div></div>
 <script>
 const el=id=>document.getElementById(id), ctx=el('map').getContext('2d');
 function draw(s){
- if(!s.map)return;
+ if(!s.map)throw Error('Awaiting expedition');
+ el('mapbox').hidden=false;
+ el('events').hidden=false;
  el('world').textContent=(s.world==='observatory'?'ASTRAL OBSERVATORY / SECRET':s.world.toUpperCase())+' / '+String(s.chapter).padStart(3,'0');
  el('stats').textContent='Cleared '+s.cleared+'  ·  Relics '+s.relics+'  ·  Distance '+s.distance.toFixed(1)+' m';
- el('status').textContent=s.phase.toUpperCase()+'  ·  '+s.discovered+' cells explored  ·  '+s.dead_ends+' dead ends';
+ const activity=s.phase==='paused'?'Expedition paused':s.phase==='walk'?'Exploring':'Changing worlds';
+ el('status').textContent=activity+'  ·  '+s.discovered+' cells explored  ·  '+s.dead_ends+' dead ends';
  ctx.clearRect(0,0,250,250);ctx.fillStyle='#151e20';ctx.fillRect(0,0,250,250);
  const unit=250/(s.map.radius*2+1), center=125;
  ctx.fillStyle='#658578';for(const [x,z] of s.map.cells)ctx.fillRect(center+(x-.5)*unit,center+(z-.5)*unit,unit-1,unit-1);
@@ -35,14 +41,20 @@ function draw(s){
  const p=s.poll;el('poll').hidden=!p;
  if(p){
  el('choices').replaceChildren(...p.options.map((w,i)=>{const d=document.createElement('div');d.className='choice'+(w===p.selected?' selected':'');d.textContent=(i+1)+' · '+w.toUpperCase()+(p.votes?' · '+p.votes[i]:'');return d;}));
- const instruction=p.source==='chat'?(p.connected?'CHAT: !maze '+p.chapter+' 1, 2 or 3':'CHAT OFFLINE · recorded votes retained'):'Awaiting audience result from operator';
- el('pollstatus').textContent=p.selected?'Operator choice · '+p.selected.toUpperCase()+' · after clear':instruction;
+ const instruction=p.source==='chat'?(p.connected?'Example vote: !maze '+p.chapter+' 2':'Chat voting offline. Prior votes still count.'):'Pick a number in chat when the host opens voting.';
+ el('pollstatus').textContent=p.selected?'Audience pick: '+p.selected.toUpperCase()+'.':instruction;
  }
  const a=s.archive;el('archive').hidden=!a;
  if(a){el('collection').textContent=a.cleared+' cleared · '+a.unique_relics+' unique relics / '+a.collection.rare+' rare';
  const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
-async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';el('highlight').hidden=true;}finally{setTimeout(poll,500);}}
+function showWaiting(){
+ el('world').textContent='Expedition feed unavailable';
+ el('stats').textContent='';
+ el('status').textContent='Waiting for the explorer to reconnect.';
+ for(const id of ['poll','highlight','archive','mapbox','events'])el(id).hidden=true;
+}
+async function poll(){try{const r=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(2500)});if(!r.ok)throw Error();draw(await r.json());}catch{showWaiting();}finally{setTimeout(poll,500);}}
 poll();
 </script></body></html>
