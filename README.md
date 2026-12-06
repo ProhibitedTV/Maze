@@ -72,3 +72,30 @@ Start `python main.py --theme journey --broadcast --audience-polls`. The OBS ove
 ### Mysterious encounters
 
 Broadcast mode can present a silent hooded wanderer in a seeded subset of mazes. The figure is placed only on a verified straight segment of the actual route, remains depth-tested against architecture, and dissolves before the explorer reaches it. At most one appearance per maze; not every maze has a suitable sightline. The field journal records a rendered presentation, not whether a human viewer noticed it. The figure is stylized geometry, not an autonomous character or a collision obstacle. Use --no-encounters for a purely peaceful broadcast. The finite rehearsal option --encounter-capture PATH writes a real frame while the figure is visible and fails if none was captured.
+
+### Twitch, YouTube Live and Kick chat voting
+
+The game supports cross-platform chat voting through the local Streamer.bot WebSocket server. Streamer.bot manages all platform accounts, authentication and chat connections; Maze does not broadcast video, store platform tokens, write to chat, subscribe to donations or open a public control endpoint.
+
+1. Install [Streamer.bot](https://streamer.bot/) and connect the platform account(s) there.
+2. In Servers/Clients > WebSocket Server, use address 127.0.0.1, port 8080, endpoint /, and enable Authentication and Enforce with a local password. Start the server. Do not forward either port through your router.
+3. Install the optional client in the same Python environment as Maze:
+
+```cmd
+python -m pip install -r requirements-stream.txt
+```
+
+4. Set the environment variable MAZE_CHAT_PASSWORD privately in your launch environment (not in Git, OBS, a stream-visible terminal or a saved command transcript). It is only the local WebSocket password, not a platform token.
+5. Launch:
+
+```cmd
+python main.py --theme journey --broadcast --audience-polls --chat-votes
+```
+
+6. Add the existing browser source http://127.0.0.1:8766/ in OBS. Viewers type the chapter-specific command shown on the overlay, e.g. !maze 1 2 for choice two in chapter one.
+
+Votes are accepted from Twitch.ChatMessage, YouTube.Message and Kick.ChatMessage as documented by Streamer.bot. One accepted vote per platform account per chapter; accounts on separate platforms are not linked. No raw user IDs or chat messages are stored, logged or exposed to OBS. The first vote wins for each account, not the last. A unique plurality selects the next ordinary world after a real completion; ties and zero votes use the normal rotation. Operator keys 1/2/3 override the result, and 0 clears that override. Manual skips discard votes. A rare Observatory detour preserves the winning destination for its return. Secret chapters do not have polls. Disconnects retain accepted votes, retry automatically and display offline status; no fake counts.
+
+This integration targets the documented Streamer.bot protocol; live account connections and platform-specific permissions must be validated locally. In particular Kick event delivery may be delayed by its platform. No platform SDK or payment functionality is included. OBS is responsible for stream encoding and distribution; use the platform's approved streaming setup. The default game remains offline without --chat-votes.
+
+References: [server configuration](https://docs.streamer.bot/api/websocket/guide/configuration), [authentication](https://docs.streamer.bot/api/websocket/guide/authentication), [subscriptions](https://docs.streamer.bot/api/websocket/requests), [Twitch](https://docs.streamer.bot/api/websocket/events/twitch/chat-message), [YouTube](https://docs.streamer.bot/api/websocket/events/youtube/message), [Kick](https://docs.streamer.bot/api/websocket/events/kick/chat-message).
