@@ -39,6 +39,8 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme hotel --dynamic-atmosphere --fixed-step --frames 35 --capture artifacts/hotel.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme mall --dynamic-atmosphere --fixed-step --frames 35 --capture artifacts/mall.png
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_lamps.py
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_pool_reflection.py
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_pool_caustics.py
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/journey.log
