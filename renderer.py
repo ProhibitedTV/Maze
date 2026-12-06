@@ -15,7 +15,7 @@ from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
-from environment_zones import zone,tint,ceiling_heights,ceiling_steps
+from environment_zones import zone,tint,ceiling_heights,ceiling_steps,zone_index,textile_variant
 from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from transit_train import train_positions,CAR_LENGTH,CAR_WIDTH,TRACK_CENTER
@@ -118,6 +118,10 @@ class Renderer:
         self.tread_texture=material(tread_pixels(),'tread')
         self.hotel_carpet=material(hotel_carpet_pixels(),'carpet')
         self.hotel_wallpaper=material(hotel_wallpaper_pixels(),'wallpaper')
+        self.textile_variants={}
+        if environment_detail:
+            for name,source,kind in (('carpet_texture',carpet_pixels,'carpet'),('wallpaper_texture',wallpaper_pixels,'wallpaper'),('hotel_carpet',hotel_carpet_pixels,'carpet'),('hotel_wallpaper',hotel_wallpaper_pixels,'wallpaper')):
+                self.textile_variants[name]=material(textile_variant(source(),kind),kind)
         self.pool_tile=material(tile_pixels(),'ceramic')
         self.pool_water=texture_from_pixels(water_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
@@ -683,27 +687,33 @@ class Renderer:
         doors=door_plan(maze,seed)
         heights=self.interior_heights(maze,HOTEL_CEILING)
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.hotel_carpet)
-        glBegin(GL_QUADS)
-        for x,z in cells:
-            glColor3f(*self.zone_color('floor',x,z,(.76,.68,.67)))
-            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
-                glTexCoord2f(x+a,z+b)
-                glVertex3f(x+a,0,z+b)
-        glEnd()
-        glBindTexture(GL_TEXTURE_2D,self.hotel_wallpaper)
-        glBegin(GL_QUADS)
-        for x,z in cells:
-            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
-                if not maze[z+dz][x+dx]:
+        for variant in (False,True) if self.environment_detail else (False,):
+            glBindTexture(GL_TEXTURE_2D,self.textile_variants['hotel_carpet'] if variant else self.hotel_carpet)
+            glBegin(GL_QUADS)
+            for x,z in cells:
+                if self.environment_detail and (zone_index(x,z,self.environment_seed)==1)!=variant:
                     continue
-                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
-                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
-                for (px,pz),y,u,shade in ((a,0,0,.64),(b,0,1,.64),(b,heights[x,z],1,.91),(a,heights[x,z],0,.91)):
-                    glColor3f(*self.zone_color('wall',x,z,(shade,shade*.95,shade*.89)))
-                    glTexCoord2f(u,y)
-                    glVertex3f(px,y,pz)
-        glEnd()
+                glColor3f(*self.zone_color('floor',x,z,(.76,.68,.67)))
+                for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glTexCoord2f(x+a,z+b)
+                    glVertex3f(x+a,0,z+b)
+            glEnd()
+        for variant in (False,True) if self.environment_detail else (False,):
+            glBindTexture(GL_TEXTURE_2D,self.textile_variants['hotel_wallpaper'] if variant else self.hotel_wallpaper)
+            glBegin(GL_QUADS)
+            for x,z in cells:
+                if self.environment_detail and (zone_index(x,z,self.environment_seed)==1)!=variant:
+                    continue
+                for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                    if not maze[z+dz][x+dx]:
+                        continue
+                    a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                    b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                    for (px,pz),y,u,shade in ((a,0,0,.64),(b,0,1,.64),(b,heights[x,z],1,.91),(a,heights[x,z],0,.91)):
+                        glColor3f(*self.zone_color('wall',x,z,(shade,shade*.95,shade*.89)))
+                        glTexCoord2f(u,y)
+                        glVertex3f(px,y,pz)
+            glEnd()
         glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
         for x,z in cells:
@@ -1084,29 +1094,35 @@ class Renderer:
         self.lamp_pools=tuple((lamp,self.lamp_pool_faces(maze,lamp.cells))
                               for lamp in failing_lamps(maze,lamps,seed))
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.carpet_texture)
-        glBegin(GL_QUADS)
-        for (x,z),brightness in light.items():
-            glColor3f(*self.zone_color('floor',x,z,(brightness*.92,)*3))
-            for dx,dz,u,v in ((-.5,-.5,0,0),(-.5,.5,0,2),(.5,.5,2,2),(.5,-.5,2,0)):
-                glTexCoord2f(u,v)
-                glVertex3f(x+dx,0,z+dz)
-        glEnd()
-        glBindTexture(GL_TEXTURE_2D,self.wallpaper_texture)
-        glBegin(GL_QUADS)
-        for (x,z),brightness in light.items():
-            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
-                if not maze[z+dz][x+dx]:
+        for variant in (False,True) if self.environment_detail else (False,):
+            glBindTexture(GL_TEXTURE_2D,self.textile_variants['carpet_texture'] if variant else self.carpet_texture)
+            glBegin(GL_QUADS)
+            for (x,z),brightness in light.items():
+                if self.environment_detail and (zone_index(x,z,self.environment_seed)==1)!=variant:
                     continue
-                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
-                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
-                shade=brightness*(.91 if dx else .98)
-                for (px,pz),y,u,v,gradient in ((a,0,0,0,.72),(b,0,2,0,.72),
-                    (b,CEILING_HEIGHT,2,3,1.),(a,CEILING_HEIGHT,0,3,1.)):
-                    glColor3f(*self.zone_color('wall',x,z,(shade*gradient,)*3))
+                glColor3f(*self.zone_color('floor',x,z,(brightness*.92,)*3))
+                for dx,dz,u,v in ((-.5,-.5,0,0),(-.5,.5,0,2),(.5,.5,2,2),(.5,-.5,2,0)):
                     glTexCoord2f(u,v)
-                    glVertex3f(px,y,pz)
-        glEnd()
+                    glVertex3f(x+dx,0,z+dz)
+            glEnd()
+        for variant in (False,True) if self.environment_detail else (False,):
+            glBindTexture(GL_TEXTURE_2D,self.textile_variants['wallpaper_texture'] if variant else self.wallpaper_texture)
+            glBegin(GL_QUADS)
+            for (x,z),brightness in light.items():
+                if self.environment_detail and (zone_index(x,z,self.environment_seed)==1)!=variant:
+                    continue
+                for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                    if not maze[z+dz][x+dx]:
+                        continue
+                    a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                    b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                    shade=brightness*(.91 if dx else .98)
+                    for (px,pz),y,u,v,gradient in ((a,0,0,0,.72),(b,0,2,0,.72),
+                        (b,CEILING_HEIGHT,2,3,1.),(a,CEILING_HEIGHT,0,3,1.)):
+                        glColor3f(*self.zone_color('wall',x,z,(shade*gradient,)*3))
+                        glTexCoord2f(u,v)
+                        glVertex3f(px,y,pz)
+            glEnd()
         glDisable(GL_TEXTURE_2D)
         # Suspended tile ceiling and flush grid. No obstacles in the walking strip.
         glBegin(GL_QUADS)
@@ -1356,6 +1372,8 @@ class Renderer:
     def close(self):
         if self.environment_skies:
             glDeleteTextures(list(self.environment_skies.values()))
+        if self.textile_variants:
+            glDeleteTextures(list(self.textile_variants.values()))
         self.shafts.close()
         self.bloom.close()
         self.contact.close()
