@@ -7,9 +7,10 @@
 #head{position:absolute;top:30px;left:30px;min-width:370px}small{color:#9eb9a7;letter-spacing:.16em;font-size:12px}h1{font-size:26px;margin:4px 0 8px;letter-spacing:.04em}
 #stats{font-variant-numeric:tabular-nums;line-height:1.6;color:#d9e5dc}#mapbox{position:absolute;right:30px;top:30px;padding:12px}canvas{display:block;margin-top:10px;width:225px;height:225px}
  #archive{position:absolute;right:30px;bottom:32px;min-width:260px}#archive[hidden]{display:none}#collection{font-size:15px;line-height:1.7}#goal{font-size:14px;color:#e0ca8d}#events{position:absolute;bottom:32px;left:30px;max-width:640px;min-width:310px}.event{padding:5px 0;color:#dbe3dc}.rare{color:#d6abff}.encounter{color:#8fd7d3;font-style:italic}.uncommon{color:#85e4d0}.complete{color:#f3cd78}#status{color:#b8c9bd;font-size:14px}
+#highlight{font-size:13px;color:#e0ca8d;margin-top:6px}#highlight[hidden]{display:none}
 #poll{position:absolute;right:30px;top:325px;width:250px}#poll[hidden]{display:none}.choice{font-size:15px;padding:5px 0}.selected{color:#f3cd78;font-weight:700}#pollstatus{font-size:12px;color:#b8c9bd;margin-top:7px}
 </style></head><body>
-<div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><div id="stats"></div><div id="status">Waiting for local game feed</div></div>
+<div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><div id="stats"></div><div id="status">Waiting for local game feed</div><div id="highlight" hidden></div></div>
 <div id="mapbox" class="panel"><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
 <div id="poll" class="panel" hidden><small>CHOOSE THE NEXT WORLD</small><div id="choices"></div><div id="pollstatus"></div></div>
 <div id="archive" class="panel" hidden><small>LIFETIME ARCHIVE</small><div id="collection"></div><div id="goal"></div></div>
@@ -25,6 +26,12 @@ function draw(s){
  const unit=250/(s.map.radius*2+1), center=125;
  ctx.fillStyle='#658578';for(const [x,z] of s.map.cells)ctx.fillRect(center+(x-.5)*unit,center+(z-.5)*unit,unit-1,unit-1);
  const [x,z]=s.map.position;ctx.save();ctx.translate(center+x*unit,center+z*unit);ctx.rotate(s.map.yaw);ctx.fillStyle='#f5d37c';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();
+ const h=s.highlights, indicator=el('highlight');
+ indicator.hidden=!h;
+ if(h){
+ const labels={ready:'Highlights armed',pending:'Rare moment · capturing aftermath',accepted:'Replay request accepted',inactive:'Replay buffer inactive',rejected:'Replay request rejected',unavailable:'Replay status unavailable'};
+ indicator.textContent=(Object.hasOwn(labels,h.status)?labels[h.status]:'Highlights enabled')+' · '+h.accepted+' accepted / '+h.skipped+' unsuccessful';
+ }
  const p=s.poll;el('poll').hidden=!p;
  if(p){
  el('choices').replaceChildren(...p.options.map((w,i)=>{const d=document.createElement('div');d.className='choice'+(w===p.selected?' selected':'');d.textContent=(i+1)+' · '+w.toUpperCase()+(p.votes?' · '+p.votes[i]:'');return d;}));
@@ -36,6 +43,6 @@ function draw(s){
  const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
-async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';}finally{setTimeout(poll,500);}}
+async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';el('highlight').hidden=true;}finally{setTimeout(poll,500);}}
 poll();
 </script></body></html>
