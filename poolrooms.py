@@ -35,3 +35,11 @@ def water_pixels(size=128):
     veins2=np.exp(-((np.cos(2*u-3*v+.75*np.cos(u)))/.29)**2)
     a=(veins+veins2)*.5
     return np.clip(np.array([49,119,126])[None,None,:]+a[:,:,None]*np.array([75,95,91]),0,255).astype(np.uint8)
+
+
+def reflection_matrix():
+    """Reflect world coordinates about the shared horizontal water plane."""
+    matrix=np.identity(4,dtype=np.float32)
+    matrix[1,1]=-1.
+    matrix[1,3]=2*WATER
+    return matrix
