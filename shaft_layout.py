@@ -24,3 +24,14 @@ def nearby_beams(fixtures,eye):
     candidates=[(a,b) for a in range(cx-3,cx+4) for b in range(cz-3,cz+4)
                 if (a,b) in fixtures and math.hypot(a-x,b-z)<=3.1]
     return tuple(sorted(candidates,key=lambda p:((p[0]-x)**2+(p[1]-z)**2,p))[:MAX_BEAMS])
+
+
+def viewer_weight(cell,eye):
+    """Avoid flooding the entire view when the camera stands inside a beam.
+    Fade smoothly on entering and leaving the nearby-fixture range.
+    """
+    distance=math.hypot(cell[0]-eye[0],cell[1]-eye[2])
+    def smooth(a,b,v):
+        t=max(0.,min(1.,(v-a)/(b-a)))
+        return t*t*(3.-2.*t)
+    return smooth(.55,1.05,distance)*(1.-smooth(2.5,3.1,distance))
