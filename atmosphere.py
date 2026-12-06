@@ -26,6 +26,7 @@ class AtmosphereFrame:
     dim: float = 0.
     water_offset: float = 0.
     lamp_time: float | None = None
+    transit_time: float | None = None
 
 
 NEUTRAL = AtmosphereFrame()
@@ -36,6 +37,7 @@ class Atmosphere:
         self.profile=PROFILES.get(theme) if enabled else None
         self.water=theme=="poolrooms" and enabled
         self.lamps=theme=="backrooms" and enabled
+        self.transit=theme=="transit"
         self.elapsed=0.
         rng=random.Random(seed ^ 0x41544d4f)
         self.phase=rng.random()*math.tau
@@ -49,11 +51,11 @@ class Atmosphere:
 
     def sample(self):
         if self.profile is None:
-            return NEUTRAL
+            return AtmosphereFrame(transit_time=self.elapsed) if self.transit else NEUTRAL
         fog,sky,dim,period=self.profile
         angle=math.tau*self.elapsed/period
         wave=.5+.5*math.sin(angle+self.phase)
         secondary=.5+.5*math.sin(2*angle+self.secondary)
         density=fog[0]+(fog[1]-fog[0])*wave
         brightness=sky[0]+(sky[1]-sky[0])*(1-wave)
-        return AtmosphereFrame(density,brightness,dim*secondary**2,(self.elapsed/30.)%1. if self.water else 0.,self.elapsed if self.lamps else None)
+        return AtmosphereFrame(density,brightness,dim*secondary**2,(self.elapsed/30.)%1. if self.water else 0.,self.elapsed if self.lamps else None,self.elapsed if self.transit else None)
