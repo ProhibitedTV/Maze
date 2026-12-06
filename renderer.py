@@ -15,6 +15,7 @@ from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
+from outdoor_materials import wall_light,masonry_pixels
 from environment_zones import zone,tint,ceiling_heights,ceiling_steps,zone_index,textile_variant
 from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
@@ -120,6 +121,10 @@ class Renderer:
         self.tread_texture=material(tread_pixels(),'tread')
         self.hotel_carpet=material(hotel_carpet_pixels(),'carpet')
         self.hotel_wallpaper=material(hotel_wallpaper_pixels(),'wallpaper')
+        self.outdoor_masonry={}
+        if environment_detail:
+            for name in ('twilight','sanctuary'):
+                self.outdoor_masonry[name]=texture_from_pixels(masonry_pixels(name))
         self.textile_variants={}
         if environment_detail:
             for name,source,kind in (('carpet_texture',carpet_pixels,'carpet'),('wallpaper_texture',wallpaper_pixels,'wallpaper'),('hotel_carpet',hotel_carpet_pixels,'carpet'),('hotel_wallpaper',hotel_wallpaper_pixels,'wallpaper')):
@@ -246,7 +251,10 @@ class Renderer:
                     glVertex3f(x+dx,0,z+dz)
         glEnd()
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.moss_texture if garden else self.marble_texture if astral else self.wall_texture)
+        wall_texture=self.moss_texture if garden else self.marble_texture if astral else self.wall_texture
+        if self.environment_detail:
+            wall_texture=self.outdoor_masonry.get(self.theme_name,wall_texture)
+        glBindTexture(GL_TEXTURE_2D,wall_texture)
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
             for x,cell in enumerate(row):
@@ -263,11 +271,15 @@ class Renderer:
                         continue
                     glColor3f(*(shade*c for c in self.theme['wall']))
                     for i,y,u,v in ((0,0,0,0),(1,0,1,0),(1,1.4,1,1),(0,1.4,0,1)):
+                        if self.environment_detail and self.theme_name in SKIES:
+                            glColor3f(*wall_light(self.theme_name,dx,dz,y))
                         ox,oz=corners[i]
                         glTexCoord2f(u,v)
                         glVertex3f(x+ox,y,z+oz)
         glEnd()
         glDisable(GL_TEXTURE_2D)
+        if self.environment_detail and self.theme_name in ('twilight','sanctuary'):
+            self.draw_outdoor_coping(maze)
         if self.theme_name == 'sanctuary':
             self.draw_landmarks(maze,end,seed)
         if garden:
@@ -1084,6 +1096,22 @@ class Renderer:
             glEnd()
         glColor3f(1,1,1)
 
+    def draw_outdoor_coping(self,maze):
+        # Cap existing solid cells; trim lies within the original wall footprint.
+        # No new collision geometry or additional walking obstacles.
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                if not solid:
+                    continue
+                color=(.45,.36,.26) if self.theme_name=='sanctuary' else (.30,.37,.46)
+                glColor3f(*color)
+                for dx,dz in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                    glVertex3f(x+dx,1.402,z+dz)
+        glEnd()
+        self.wall_band(maze,1.32,1.395,(.52,.38,.23) if self.theme_name=='sanctuary' else (.30,.38,.48),inset=.004)
+
     def draw_overgrowth(self,maze,end,seed):
         # Wall tops restore visible ruined masonry above the original corridor faces.
         glEnable(GL_TEXTURE_2D)
@@ -1416,6 +1444,8 @@ class Renderer:
             glDeleteTextures(list(self.environment_skies.values()))
         if self.textile_variants:
             glDeleteTextures(list(self.textile_variants.values()))
+        if self.outdoor_masonry:
+            glDeleteTextures(list(self.outdoor_masonry.values()))
         self.shafts.close()
         self.bloom.close()
         self.contact.close()

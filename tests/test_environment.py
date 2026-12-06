@@ -57,3 +57,18 @@ class EnvironmentTests(unittest.TestCase):
             self.assertTrue(np.array_equal(a,textile_variant(source,kind)))
             self.assertGreater(a.std(),3.)
             self.assertTrue(np.array_equal(source,np.full_like(source,100)))
+
+
+    def test_outdoor_masonry_and_sky_direction(self):
+        from outdoor_materials import masonry_pixels,wall_light,PROFILES
+        a=masonry_pixels("twilight")
+        b=masonry_pixels("sanctuary")
+        self.assertEqual(a.shape,(256,256,3))
+        self.assertTrue(np.array_equal(a,masonry_pixels("twilight")))
+        self.assertGreater(np.abs(a.astype(float)-b).mean(),20.)
+        for theme in PROFILES:
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                low=wall_light(theme,dx,dz,0.)
+                high=wall_light(theme,dx,dz,1.4)
+                self.assertTrue(all(0<=l<=h<=1 for l,h in zip(low,high)))
+            self.assertNotEqual(wall_light(theme,1,0,1.4),wall_light(theme,-1,0,1.4))
