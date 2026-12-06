@@ -49,7 +49,7 @@ def benchmark(args):
                 camera.aspect_ratio=width/height
                 full=quality=="full"
                 renderer=Renderer(camera,width,height,theme=theme,pool_reflections=full,
-                                  pool_caustics=full,contact_shadows=full,bloom=full,light_shafts=full)
+                                  pool_caustics=full,contact_shadows=full,bloom=full,light_shafts=full,mall_reflections=full)
                 try:
                     maze,tour=restart_maze(args.size,args.size,args.seed,mode="explore",theme=theme)
                     atmosphere=Atmosphere(theme,args.seed,True)
@@ -73,7 +73,7 @@ def benchmark(args):
                     if glGetError()!=GL_NO_ERROR:
                         raise RuntimeError("OpenGL error during benchmark")
                     fallback=[name for name,failed in
-                              (("reflection",renderer.reflection_failed),("caustics",renderer.caustic_failed),
+                              (("reflection",renderer.reflection_failed),("mall_reflection",renderer.mall_reflection_failed),("caustics",renderer.caustic_failed),
                                ("contact",renderer.contact.failed),("bloom",renderer.bloom.failed),
                                ("shafts",renderer.shafts.failed)) if failed]
                     entry={"theme":theme,"quality":quality,"build_ms":round(build_ms,3),
