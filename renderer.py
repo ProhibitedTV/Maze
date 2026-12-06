@@ -14,7 +14,7 @@ from atmosphere import NEUTRAL
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
-from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels
+from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels,reflection_matrix
 from astral import sky_pixels,marble_pixels,monuments,armillary_rings
 
 ROOT = Path(__file__).resolve().parent
@@ -61,8 +61,13 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic'):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True):
         self.camera = camera
+        self.width,self.height=width,height
+        self.pool_reflections=pool_reflections
+        self.reflection_fbo=self.reflection_color=self.reflection_depth=self.water_program=0
+        self.reflection_size=(max(1,width//2),max(1,height//2))
+        self.reflection_failed=False
         self.set_theme(theme)
         glViewport(0,0,width,height)
         glEnable(GL_DEPTH_TEST)
@@ -389,6 +394,107 @@ class Renderer:
         glEnd()
         glEndList()
 
+    def release_reflection(self):
+        if self.water_program:
+            glDeleteProgram(self.water_program)
+        if self.reflection_depth:
+            glDeleteRenderbuffers(1,[self.reflection_depth])
+        if self.reflection_color:
+            glDeleteTextures([self.reflection_color])
+        if self.reflection_fbo:
+            glDeleteFramebuffers(1,[self.reflection_fbo])
+        self.reflection_fbo=self.reflection_color=self.reflection_depth=self.water_program=0
+
+    def ensure_reflection(self):
+        if self.reflection_failed:
+            return False
+        if self.reflection_fbo:
+            return True
+        w,h=self.reflection_size
+        try:
+            self.water_program=create_shader_program(ROOT/"shaders/water.vert",ROOT/"shaders/water.frag")
+            self.reflection_fbo=glGenFramebuffers(1)
+            self.reflection_color=glGenTextures(1)
+            self.reflection_depth=glGenRenderbuffers(1)
+            glBindTexture(GL_TEXTURE_2D,self.reflection_color)
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGB8,w,h,0,GL_RGB,GL_UNSIGNED_BYTE,None)
+            for p,v in ((GL_TEXTURE_MIN_FILTER,GL_LINEAR),(GL_TEXTURE_MAG_FILTER,GL_LINEAR),
+                        (GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE),(GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)):
+                glTexParameteri(GL_TEXTURE_2D,p,v)
+            glBindRenderbuffer(GL_RENDERBUFFER,self.reflection_depth)
+            glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT24,w,h)
+            glBindFramebuffer(GL_FRAMEBUFFER,self.reflection_fbo)
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,self.reflection_color,0)
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,self.reflection_depth)
+            if glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE:
+                raise RuntimeError("reflection framebuffer incomplete")
+            self.water_uniforms={n:glGetUniformLocation(self.water_program,n) for n in
+                ("reflectionTex","rippleTex","screenSize","eyePosition","offset","fogDensity","fogColor")}
+            return True
+        except Exception:
+            self.reflection_failed=True
+            self.release_reflection()
+            print("MAZE WATER: reflection unavailable; using original water surface",flush=True)
+            return False
+        finally:
+            glBindFramebuffer(GL_FRAMEBUFFER,0)
+            glBindRenderbuffer(GL_RENDERBUFFER,0)
+            glBindTexture(GL_TEXTURE_2D,0)
+
+    def render_pool_reflection(self,atmosphere):
+        if not self.ensure_reflection():
+            return False
+        glBindFramebuffer(GL_FRAMEBUFFER,self.reflection_fbo)
+        try:
+            glViewport(0,0,*self.reflection_size)
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
+            glMatrixMode(GL_PROJECTION)
+            glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
+            glMatrixMode(GL_MODELVIEW)
+            view=self.camera.get_view_matrix()@reflection_matrix()
+            glLoadMatrixf(view.flatten("F"))
+            # Clip the submerged geometry at the actual water plane.
+            glClipPlane(GL_CLIP_PLANE0,(0.,1.,0.,-WATER))
+            glEnable(GL_CLIP_PLANE0)
+            glFogfv(GL_FOG_COLOR,(*self.theme['fog'],1.))
+            glFogi(GL_FOG_MODE,GL_EXP2)
+            glFogf(GL_FOG_DENSITY,atmosphere.fog_density)
+            glEnable(GL_FOG)
+            glCallList(self.display_list)
+        finally:
+            glDisable(GL_CLIP_PLANE0)
+            glDisable(GL_FOG)
+            glBindFramebuffer(GL_FRAMEBUFFER,0)
+            glViewport(0,0,self.width,self.height)
+        return True
+
+    def draw_reflective_water(self,atmosphere):
+        glUseProgram(self.water_program)
+        u=self.water_uniforms
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D,self.reflection_color)
+        glUniform1i(u["reflectionTex"],0)
+        glActiveTexture(GL_TEXTURE1)
+        glBindTexture(GL_TEXTURE_2D,self.pool_water)
+        glUniform1i(u["rippleTex"],1)
+        glUniform2f(u["screenSize"],self.width,self.height)
+        glUniform3f(u["eyePosition"],*self.camera.position)
+        glUniform1f(u["offset"],atmosphere.water_offset)
+        glUniform1f(u["fogDensity"],atmosphere.fog_density)
+        glUniform3f(u["fogColor"],*self.theme["fog"])
+        glActiveTexture(GL_TEXTURE0)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        glCallList(self.water_list)
+        glDepthMask(GL_TRUE)
+        glDisable(GL_BLEND)
+        glUseProgram(0)
+        glActiveTexture(GL_TEXTURE1)
+        glBindTexture(GL_TEXTURE_2D,0)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D,0)
+
     def draw_pool_water(self,offset):
         # One batched translucent surface; texture motion uses the simulation clock.
         glEnable(GL_TEXTURE_2D)
@@ -682,6 +788,9 @@ class Renderer:
         glColor4f(1,1,1,1)
 
     def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
+        reflected=False
+        if self.theme_name=='poolrooms' and self.pool_reflections:
+            reflected=self.render_pool_reflection(atmosphere)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
         if self.theme_name not in ('backrooms','poolrooms','hotel','mall'):
             self.sky(atmosphere)
@@ -696,7 +805,10 @@ class Renderer:
             glEnable(GL_FOG)
         glCallList(self.display_list)
         if self.theme_name=='poolrooms':
-            self.draw_pool_water(atmosphere.water_offset)
+            if reflected:
+                self.draw_reflective_water(atmosphere)
+            else:
+                self.draw_pool_water(atmosphere.water_offset)
         if self.theme_name=='backrooms' and atmosphere.lamp_time is not None:
             self.draw_failing_lamps(atmosphere.lamp_time)
         if encounter:
@@ -733,6 +845,7 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        self.release_reflection()
         glDeleteLists(self.display_list,1)
         glDeleteLists(self.water_list,1)
         glDeleteBuffers(1,[self.vbo])
