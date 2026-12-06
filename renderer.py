@@ -1196,7 +1196,38 @@ class Renderer:
         glDisable(GL_BLEND)
         glColor4f(1,1,1,1)
 
-    def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
+    @staticmethod
+    def draw_threshold(pose):
+        (x,z),(dx,dz),alpha=pose
+        # A short-lived, depth-tested architectural apparition. It does not
+        # modify topology, unlock a secret world, or replace opaque geometry.
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        def panel(left,right,bottom,top,offset,color,opacity):
+            glColor4f(*color,alpha*opacity)
+            glBegin(GL_QUADS)
+            for u,y in ((left,bottom),(right,bottom),(right,top),(left,top)):
+                glVertex3f(x-dz*u-dx*offset,y,z+dx*u-dz*offset)
+            glEnd()
+        try:
+            panel(-.37,.37,.035,1.46,0.,(.025,.045,.065),.92)
+            for u in (-.35,.29):
+                panel(u,u+.06,.035,1.46,.006,(.42,.66,.70),.85)
+                panel(u+.015,u+.032,.05,1.43,.012,(.68,.91,.89),.9)
+            panel(-.35,.35,1.39,1.46,.008,(.48,.73,.75),.95)
+            panel(-.28,.28,.08,.13,.01,(.24,.44,.48),.7)
+            # An inset receding opening and unreachable warm light.
+            panel(-.20,.20,.17,1.30,.014,(.06,.10,.15),.88)
+            panel(-.09,.09,.34,1.12,.020,(.13,.24,.31),.7)
+            panel(-.025,.025,.53,.88,.025,(.85,.70,.40),.88)
+        finally:
+            glDepthMask(GL_TRUE)
+            glDisable(GL_BLEND)
+            glColor4f(1,1,1,1)
+
+    def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL,threshold=False):
         reflected=False
         mall_reflected=False
         if self.theme_name=='mall' and self.mall_reflections and self.ensure_mall_reflection():
@@ -1234,7 +1265,10 @@ class Renderer:
         if self.shafts_enabled:
             self.shafts.draw(self.camera,self.theme_name,atmosphere,self.lamp_pools)
         if encounter:
-            self.draw_encounter(encounter)
+            if threshold:
+                self.draw_threshold(encounter)
+            else:
+                self.draw_encounter(encounter)
         glDisable(GL_FOG)
         if self.bloom_enabled:
             self.bloom.draw(self.theme_name)
