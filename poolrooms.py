@@ -20,10 +20,13 @@ def tile_pixels(size=128):
     # Four ceramic tiles per repeat, with recessed grout and beveled edges.
     step=size//4
     edge=np.minimum.reduce((x%step,y%step,step-1-x%step,step-1-y%step))
-    grain=rng.normal(0,.8,(size,size))
-    base=np.array([211,224,220])[None,None,:]+grain[:,:,None]
-    base=np.where((edge<2)[:,:,None],np.array([116,145,145]),base)
-    base=np.where((edge==2)[:,:,None],base*.91,base)
+    grain=rng.normal(0,1.2,(size,size))
+    glaze=2*np.cos(x*2*np.pi/size)+2*np.sin(y*2*np.pi/size)
+    shade=rng.uniform(-5,5,(4,4))[(y//step)%4,(x//step)%4]
+    base=np.array([211,224,220])[None,None,:]+(grain+glaze+shade)[:,:,None]
+    base=np.where((edge<2)[:,:,None],np.array([116,145,145])+grain[:,:,None]*2,base)
+    base=np.where((edge==2)[:,:,None],base*.88,base)
+    base=np.where(((x%step==3)|(y%step==3))[:,:,None],base*1.05,base)
     return np.clip(base,0,255).astype(np.uint8)
 
 

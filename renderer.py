@@ -12,7 +12,8 @@ from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard
 from expedition import RELICS
 from atmosphere import NEUTRAL
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
-from tower import TowerLayout,HEADROOM,TREADS
+from tower import TowerLayout,HEADROOM,TREADS,RISE
+from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
 from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels,reflection_matrix,caustic_faces
@@ -86,6 +87,8 @@ class Renderer:
         self.astral_sky=texture_from_pixels(sky_pixels())
         self.marble_texture=texture_from_pixels(marble_pixels())
         self.mall_floor=texture_from_pixels(terrazzo_pixels())
+        self.concrete=texture_from_pixels(concrete_pixels())
+        self.tread_texture=texture_from_pixels(tread_pixels())
         self.hotel_carpet=texture_from_pixels(hotel_carpet_pixels())
         self.hotel_wallpaper=texture_from_pixels(hotel_wallpaper_pixels())
         self.pool_tile=texture_from_pixels(tile_pixels())
@@ -222,7 +225,8 @@ class Renderer:
 
     def draw_tower(self,maze,end,relics):
         layout=TowerLayout(maze)
-        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.tread_texture)
         glBegin(GL_QUADS)
         for cell in layout.cells():
             x,y,z=layout.world(cell)
@@ -235,18 +239,29 @@ class Renderer:
                 a=z-.5+i/count
                 b=z-.5+(i+1)/count
                 level=height((a+b)/2)
-                glColor3f(.45,.48,.49) if ramp else glColor3f(.58,.59,.56)
+                glColor3f(.82,.85,.85) if ramp else glColor3f(.88,.89,.86)
                 for xx,zz in ((x-.5,a),(x-.5,b),(x+.5,b),(x+.5,a)):
+                    glTexCoord2f(xx,zz)
                     glVertex3f(xx,level,zz)
                 if ramp:
                     prev=height(a-.5/count)
                     if level>prev:
                         glColor3f(.31,.34,.36)
                         for xx,yy in ((x-.5,prev),(x+.5,prev),(x+.5,level),(x-.5,level)):
+                            glTexCoord2f(xx,yy)
                             glVertex3f(xx,yy,a)
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.concrete)
+        glBegin(GL_QUADS)
+        for cell in layout.cells():
+            x,y,z=layout.world(cell)
+            ramp=layout.ramp(cell)
+            def height(zz):
+                return layout.height_at(zz) if ramp else y
             # Continuous sloping ceiling and walls preserve headroom.
             glColor3f(.69,.71,.69)
             for xx,zz in ((x-.5,z-.5),(x+.5,z-.5),(x+.5,z+.5),(x-.5,z+.5)):
+                glTexCoord2f(xx,zz)
                 glVertex3f(xx,height(zz)+HEADROOM,zz)
             for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
                 if (dx,dz) in layout.open_dirs(cell):
@@ -255,9 +270,13 @@ class Renderer:
                 b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
                 for (xx,zz),top in ((a,False),(b,False),(b,True),(a,True)):
                     level=height(zz)
-                    glColor3f(.66,.69,.68) if top else glColor3f(.43,.47,.48)
-                    glVertex3f(xx,level+HEADROOM if top else level-.12,zz)
+                    glColor3f(.87,.90,.89) if top else glColor3f(.63,.67,.68)
+                    yy=level+HEADROOM if top else level-.12
+                    glTexCoord2f(zz if dx else xx,yy)
+                    glVertex3f(xx,yy,zz)
         glEnd()
+        glDisable(GL_TEXTURE_2D)
+        self.draw_tower_rails(layout)
         for cell in layout.cells():
             x,y,z=layout.world(cell)
             if layout.ramp(cell) or (cell[0]+cell[1])%4:
@@ -276,6 +295,49 @@ class Renderer:
             self.draw_relics({(0,0):kind})
             glPopMatrix()
         glColor3f(1,1,1)
+
+    def draw_tower_rails(self,layout):
+        # Rectangular metal rail following the stair pitch; no route intrusion.
+        glBegin(GL_QUADS)
+        for a,b,side in rail_spans(layout):
+            for i,j,shade in ((0,1,.72),(1,2,1.),(2,3,.85),(3,0,.55)):
+                corners=((-.018,-.022),(.018,-.022),(.018,.022),(-.018,.022))
+                glColor3f(.47*shade,.53*shade,.54*shade)
+                for point,index in ((a,i),(b,i),(b,j),(a,j)):
+                    ox,oy=corners[index]
+                    glVertex3f(point[0]+ox,point[1]+oy,point[2])
+        glEnd()
+        for a,b,side in rail_spans(layout):
+            x,y,z=a
+            self.box((x+side*.028,y-.06,z+.16),(.05,.12,.045),(.28,.32,.33))
+        # Contrasting anti-slip nosings at each rising tread.
+        glBegin(GL_QUADS)
+        for cell in layout.cells():
+            if not layout.ramp(cell):
+                continue
+            x,y,z=layout.world(cell)
+            for i in range(TREADS):
+                a=z-.5+i/TREADS
+                h=layout.height_at(a+.5/TREADS)
+                if h<=0 or h>=RISE:
+                    continue
+                glColor3f(.19,.22,.23)
+                for xx,zz in ((x-.47,a+.003),(x-.47,a+.041),(x+.47,a+.041),(x+.47,a+.003)):
+                    glVertex3f(xx,h+.002,zz)
+        glEnd()
+
+    def wall_band(self,maze,low,high,color,inset=.008,skip=()):
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for x,z,dx,dz in wall_faces(maze):
+            if (x,z,dx,dz) in skip:
+                continue
+            a=(x+dx*(.5-inset)-dz*.5,z+dz*(.5-inset)+dx*.5)
+            b=(x+dx*(.5-inset)+dz*.5,z+dz*(.5-inset)-dx*.5)
+            glColor3f(*(v*(.86 if dx else 1.) for v in color))
+            for (px,pz),y in ((a,low),(b,low),(b,high),(a,high)):
+                glVertex3f(px,y,pz)
+        glEnd()
 
     def draw_mall(self,maze,end,seed):
         cells=[(x,z) for z in range(1,len(maze)-1) for x in range(1,len(maze[0])-1) if not maze[z][x]]
@@ -305,6 +367,9 @@ class Renderer:
                     for (px,pz),y in ((a,low),(b,low),(b,high),(a,high)):
                         glVertex3f(px,y,pz)
         glEnd()
+        self.wall_band(maze,.10,.135,(.20,.30,.29))
+        self.wall_band(maze,2.76,2.80,(.26,.47,.45))
+        self.wall_band(maze,MALL_CEILING-.12,MALL_CEILING-.08,(.52,.56,.54))
         # Shuttered or dark display windows behind pastel metal frames.
         for x,z,dx,dz,index,shuttered in storefronts(maze,seed):
             px,pz=x+dx*.49,z+dz*.49
@@ -373,6 +438,10 @@ class Renderer:
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
                 glVertex3f(x+a,HOTEL_CEILING,z+b)
         glEnd()
+        skip={(x,z,dx,dz) for x,z,dx,dz,_ in doors}
+        self.wall_band(maze,.025,.13,(.24,.12,.07),skip=skip)
+        self.wall_band(maze,.13,.15,(.55,.36,.18),skip=skip)
+        self.wall_band(maze,HOTEL_CEILING-.15,HOTEL_CEILING-.05,(.39,.24,.12))
         # Guest-room fronts are shallow wall attachments, never route obstacles.
         for x,z,dx,dz,num in doors:
             px,pz=x+dx*.48,z+dz*.48
@@ -435,6 +504,9 @@ class Renderer:
                         glVertex3f(px,y,pz)
         glEnd()
         glDisable(GL_TEXTURE_2D)
+        self.wall_band(maze,.22,.28,(.28,.53,.55))
+        self.wall_band(maze,.28,.31,(.62,.78,.75))
+        self.wall_band(maze,CEILING-.14,CEILING-.10,(.47,.65,.64))
         # Broad recessed luminous ceiling panels, not physical light sources.
         glBegin(GL_QUADS)
         for z,row in enumerate(maze):
@@ -962,4 +1034,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper,self.mall_floor])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper,self.mall_floor,self.concrete,self.tread_texture])
