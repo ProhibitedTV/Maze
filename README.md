@@ -143,3 +143,7 @@ The broadcast overlay shows highlight request status and aggregate accepted/unsu
 ### Community expeditions and feed freshness
 
 The session-local board tracks real clears (3), relic discoveries (5) and distance (300 m) per cooperative round. Once all three goals are met, the journal celebrates and a new round starts from the observed totals. Manual skips do not count as clears; session restart resets the board. A monotonic five-second publish deadline makes `/state` return HTTP 503 before the first update or when the game loop stalls, even if the HTTP thread still responds. Paused games continue publishing. The overlay hides stale map, archive, vote, highlight and community panels, times out unresponsive fetches, and restores them on fresh state. No external endpoints or viewer identity storage are added.
+
+### Viewer onboarding and standby
+
+The OBS overlay explains the expedition, shows current floor and cooperative progress, highlights a uniquely leading connected chat vote, and presents a brief world-entry card on a real chapter change. Ties and disconnected voting do not show a leader. On feed loss the overlay shows a full-frame standby screen and hides stale data; a fresh connection restores live panels without replaying an old chapter announcement. The standalone `obs-standby.html` may also be used as an OBS local browser source before starting the game. No streaming settings are modified automatically.
