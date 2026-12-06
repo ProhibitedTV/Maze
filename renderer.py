@@ -11,6 +11,7 @@ import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 from expedition import RELICS
 from atmosphere import NEUTRAL
+from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
 from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels
@@ -96,6 +97,7 @@ class Renderer:
         glBindBuffer(GL_ARRAY_BUFFER,0)
         self.display_list = glGenLists(1)
         self.water_list=glGenLists(1)
+        self.lamp_pools=()
 
     def sky(self,atmosphere=NEUTRAL):
         glUseProgram(self.program)
@@ -513,6 +515,8 @@ class Renderer:
 
     def draw_offices(self,maze,end,seed):
         lamps,light=light_plan(maze,seed)
+        self.lamp_pools=tuple((lamp,self.lamp_pool_faces(maze,lamp.cells))
+                              for lamp in failing_lamps(maze,lamps,seed))
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.carpet_texture)
         glBegin(GL_QUADS)
@@ -571,6 +575,45 @@ class Renderer:
             glVertex3f(x+dx,.004,z+dz)
         glEnd()
         glColor3f(1,1,1)
+
+    @staticmethod
+    def lamp_pool_faces(maze,cells):
+        # Exactly match the existing floor, ceiling and exposed wall geometry.
+        faces=[]
+        for x,z in cells:
+            faces.append(tuple((x+a,0,z+b) for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5))))
+            faces.append(tuple((x+a,CEILING_HEIGHT,z+b) for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))))
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                if maze[z+dz][x+dx]:
+                    a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                    b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                    faces.append(tuple((px,y,pz) for (px,pz),y in ((a,0),(b,0),(b,CEILING_HEIGHT),(a,CEILING_HEIGHT))))
+        return tuple(faces)
+
+    def draw_failing_lamps(self,seconds):
+        # Depth equality restricts the dimming to existing visible surfaces;
+        # foreground relics, fittings and occluding walls retain their own depth.
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        glDepthFunc(GL_EQUAL)
+        glBegin(GL_QUADS)
+        for lamp,faces in self.lamp_pools:
+            dim=lamp.dim(seconds)
+            glColor4f(0,0,0,MAX_POOL_DIM*dim)
+            for face in faces:
+                for vertex in face:
+                    glVertex3f(*vertex)
+            x,z=lamp.cell
+            glColor4f(0,0,0,MAX_PANEL_DIM*dim)
+            for a,b in ((-.245,-.125),(.245,-.125),(.245,.125),(-.245,.125)):
+                glVertex3f(x+a,LAMP_BOTTOM-.001,z+b)
+        glEnd()
+        glDepthFunc(GL_LESS)
+        glDepthMask(GL_TRUE)
+        glDisable(GL_BLEND)
+        glColor4f(1,1,1,1)
 
     @staticmethod
     def box(center,size,color):
@@ -654,6 +697,8 @@ class Renderer:
         glCallList(self.display_list)
         if self.theme_name=='poolrooms':
             self.draw_pool_water(atmosphere.water_offset)
+        if self.theme_name=='backrooms' and atmosphere.lamp_time is not None:
+            self.draw_failing_lamps(atmosphere.lamp_time)
         if encounter:
             self.draw_encounter(encounter)
         glDisable(GL_FOG)
