@@ -49,6 +49,10 @@ python main.py --theme journey
 
 The candidate bank is not checked into Git. The shared Anubis audio lock does not cover every graphics job; operator must stop other GPU work first. No actual sound assets are included until generated and reviewed.
 
+### Dynamic atmosphere
+
+Broadcasts automatically enable slow seeded fog and sky changes, plus gentle ambient dimming. Twilight and Overgrowth develop rolling haze, Sanctuary varies its warmth in brightness, Backrooms has slow illumination dips, and the Observatory shifts between brighter and dimmer celestial haze. Classic is unchanged. These are global atmospheric variations, not localized lamp flicker, physical volumetrics or new weather particles. All cycles are smooth (the shortest period is 20 seconds), seeded by the maze, pause with exploration and reset behind the passage fade. No mesh rebuilds or new textures. Use `--dynamic-atmosphere` outside broadcast mode or `--no-dynamic-atmosphere` for the original static palettes. Existing environmental sound remains independent.
+
 ### Overgrowth
 
 `--theme overgrowth` is a ruined open-air garden. Original mottled moss stone and earth textures, seeded climbing vines with individual pointed leaves, capped masonry and faceted tree crowns create a different silhouette. Vines occupy the outer 0.14 m wall margin; trees are rooted in existing solid cells and foliage clears walking height. The static geometry has explicit caps for larger mazes. Adds an optional reviewed woodland bed and earth footsteps to the offline audio plan. No external art is required for the new materials; these are stylized original assets, not photorealistic scans.
