@@ -239,9 +239,13 @@ class Renderer:
             panel(.53,.52,.63,(.26,.13,.07),.064)
             panel(.95,.055,.055,(.83,.62,.25),.08,.25)
             panel(1.74,.24,.10,(.70,.50,.20),.067)
-            # Brass plaque with three stylized engraved digit marks.
+            # Engraved seven-segment room numbers, not floating text.
+            segments=((0,.029,.026,.006),(.016,.015,.006,.026),(.016,-.015,.006,.026),(0,-.029,.026,.006),(-.016,-.015,.006,.026),(-.016,.015,.006,.026),(0,0,.026,.006))
+            digits=("012345","12","01643","01236","5612","05623","056234","012","0123456","012356")
             for i,digit in enumerate(str(num)[-3:]):
-                panel(1.74,.021,.048,(.19,.12,.06),.09,(i-1)*.047)
+                for segment in digits[int(digit)]:
+                    shift,y,width,height=segments[int(segment)]
+                    panel(1.74+y,width,height,(.19,.12,.06),.09,(i-1)*.054+shift)
             panel(2.17,.19,.18,(.49,.31,.13),.05)
             panel(2.17,.14,.12,(.98,.78,.43),.075)
         x,z=end
