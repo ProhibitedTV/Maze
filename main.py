@@ -26,7 +26,7 @@ import sqlite3
 
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
-    if theme=='tower':
+    if theme in ('tower','grandhotel'):
         maze,start,end=generate_tower(width,height,seed)
         path=explore_path(start,end,maze,seed=seed) if mode=='explore' else find_path(start,end,maze)
         return maze,Tour(path,layout=TowerLayout(maze))
@@ -54,7 +54,7 @@ def main(argv=None):
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","mall","tower","transit","observatory","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","mall","tower","transit","grandhotel","observatory","journey"),default="classic")
     parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
     parser.add_argument("--chat-votes",action="store_true",help="Read chapter votes from local Streamer.bot (Twitch, YouTube, Kick)")
     parser.add_argument("--chat-port",type=int,default=8080)

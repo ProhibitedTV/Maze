@@ -18,6 +18,7 @@ from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from transit_train import train_positions,CAR_LENGTH,CAR_WIDTH,TRACK_CENTER
 from transit import CEILING as TRANSIT_CEILING,TRACK_FLOOR,TRACK_BACK,PLATFORM_EDGE,RAIL_Z,track_opening,station_signs,sign_pixels
 from tower import TowerLayout,HEADROOM,TREADS,RISE
+from grandhotel import hotel_fronts
 from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
@@ -34,6 +35,7 @@ THEMES = {
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
     'transit': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.17,.23,.25), 'sky': 0.},
+    'grandhotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.25,.18,.14), 'sky': 0.},
     'tower': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.24,.29,.31), 'sky': 0.},
     'mall': {'floor': ((.65,.65,.59),(.65,.65,.59)), 'wall': (1.,1.,1.), 'fog': (.33,.38,.37), 'sky': 0.},
     'hotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.24,.17,.13), 'sky': 0.},
@@ -176,8 +178,8 @@ class Renderer:
             self.draw_relics(relics or {})
             glEndList()
             return
-        if self.theme_name=='tower':
-            self.draw_tower(maze,end,relics or {})
+        if self.theme_name in ('tower','grandhotel'):
+            self.draw_tower(maze,end,relics or {},hotel=self.theme_name=='grandhotel',seed=seed)
             glEndList()
             return
         if self.theme_name=='mall':
@@ -396,65 +398,74 @@ class Renderer:
         self.box((x,.004,z),(.64,.008,.64),(.32,.66,.59))
         glColor3f(1,1,1)
 
-    def draw_tower(self,maze,end,relics):
+    def draw_tower(self,maze,end,relics,hotel=False,seed=None):
         layout=TowerLayout(maze)
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.tread_texture)
-        glBegin(GL_QUADS)
-        for cell in layout.cells():
-            x,y,z=layout.world(cell)
-            ramp=layout.ramp(cell)
-            def height(zz):
-                return layout.height_at(zz) if ramp else y
-            # Flat floors and four horizontal treads per stair cell.
-            count=TREADS if ramp else 1
-            for i in range(count):
-                a=z-.5+i/count
-                b=z-.5+(i+1)/count
-                level=height((a+b)/2)
-                glColor3f(.82,.85,.85) if ramp else glColor3f(.88,.89,.86)
-                for xx,zz in ((x-.5,a),(x-.5,b),(x+.5,b),(x+.5,a)):
-                    glTexCoord2f(xx,zz)
-                    glVertex3f(xx,level,zz)
-                if ramp:
-                    prev=height(a-.5/count)
-                    if level>prev:
-                        glColor3f(.31,.34,.36)
-                        for xx,yy in ((x-.5,prev),(x+.5,prev),(x+.5,level),(x-.5,level)):
-                            glTexCoord2f(xx,yy)
-                            glVertex3f(xx,yy,a)
-        glEnd()
-        glBindTexture(GL_TEXTURE_2D,self.concrete)
-        glBegin(GL_QUADS)
-        for cell in layout.cells():
-            x,y,z=layout.world(cell)
-            ramp=layout.ramp(cell)
-            def height(zz):
-                return layout.height_at(zz) if ramp else y
-            # Continuous sloping ceiling and walls preserve headroom.
-            glColor3f(.69,.71,.69)
-            for xx,zz in ((x-.5,z-.5),(x+.5,z-.5),(x+.5,z+.5),(x-.5,z+.5)):
-                glTexCoord2f(xx,zz)
-                glVertex3f(xx,height(zz)+HEADROOM,zz)
-            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
-                if (dx,dz) in layout.open_dirs(cell):
+        groups=(False,True) if hotel else (False,)
+        for guest in groups:
+            glBindTexture(GL_TEXTURE_2D,self.hotel_carpet if guest else self.tread_texture)
+            glBegin(GL_QUADS)
+            for cell in layout.cells():
+                if hotel and (layout.floor(cell)>=0)!=guest:
                     continue
-                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
-                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
-                for (xx,zz),top in ((a,False),(b,False),(b,True),(a,True)):
-                    level=height(zz)
-                    glColor3f(.87,.90,.89) if top else glColor3f(.63,.67,.68)
-                    yy=level+HEADROOM if top else level-.12
-                    glTexCoord2f(zz if dx else xx,yy)
-                    glVertex3f(xx,yy,zz)
-        glEnd()
+                x,y,z=layout.world(cell)
+                ramp=layout.ramp(cell)
+                def height(zz):
+                    return layout.height_at(zz) if ramp else y
+                # Flat floors and four horizontal treads per stair cell.
+                count=TREADS if ramp else 1
+                for i in range(count):
+                    a=z-.5+i/count
+                    b=z-.5+(i+1)/count
+                    level=height((a+b)/2)
+                    glColor3f(.76,.68,.67) if guest else glColor3f(.82,.85,.85) if ramp else glColor3f(.88,.89,.86)
+                    for xx,zz in ((x-.5,a),(x-.5,b),(x+.5,b),(x+.5,a)):
+                        glTexCoord2f(xx,zz)
+                        glVertex3f(xx,level,zz)
+                    if ramp:
+                        prev=height(a-.5/count)
+                        if level>prev:
+                            glColor3f(.31,.34,.36)
+                            for xx,yy in ((x-.5,prev),(x+.5,prev),(x+.5,level),(x-.5,level)):
+                                glTexCoord2f(xx,yy)
+                                glVertex3f(xx,yy,a)
+            glEnd()
+        for guest in groups:
+            glBindTexture(GL_TEXTURE_2D,self.hotel_wallpaper if guest else self.concrete)
+            glBegin(GL_QUADS)
+            for cell in layout.cells():
+                if hotel and (layout.floor(cell)>=0)!=guest:
+                    continue
+                x,y,z=layout.world(cell)
+                ramp=layout.ramp(cell)
+                def height(zz):
+                    return layout.height_at(zz) if ramp else y
+                # Continuous sloping ceiling and walls preserve headroom.
+                glColor3f(.76,.69,.56) if guest else glColor3f(.69,.71,.69)
+                for xx,zz in ((x-.5,z-.5),(x+.5,z-.5),(x+.5,z+.5),(x-.5,z+.5)):
+                    glTexCoord2f(xx,zz)
+                    glVertex3f(xx,height(zz)+HEADROOM,zz)
+                for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                    if (dx,dz) in layout.open_dirs(cell):
+                        continue
+                    a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                    b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                    for (xx,zz),top in ((a,False),(b,False),(b,True),(a,True)):
+                        level=height(zz)
+                        glColor3f(*((.93,.86,.74) if top else (.64,.56,.47))) if guest else glColor3f(.87,.90,.89) if top else glColor3f(.63,.67,.68)
+                        yy=level+HEADROOM if top else level-.12
+                        glTexCoord2f(zz if dx else xx,yy)
+                        glVertex3f(xx,yy,zz)
+            glEnd()
         glDisable(GL_TEXTURE_2D)
         self.draw_tower_rails(layout)
+        if hotel:
+            self.draw_grandhotel_fronts(layout,seed)
         for cell in layout.cells():
             x,y,z=layout.world(cell)
             if layout.ramp(cell) or (cell[0]+cell[1])%4:
                 continue
-            self.box((x,y+HEADROOM-.045,z),(.58,.07,.30),(.92,.96,.91))
+            self.box((x,y+HEADROOM-.045,z),(.58,.07,.30),(.98,.86,.65) if hotel and layout.floor(cell)>=0 else (.92,.96,.91))
         x,y,z=layout.world(end)
         glColor3f(.63,.75,.36)
         glBegin(GL_QUADS)
@@ -467,6 +478,37 @@ class Renderer:
             glTranslatef(x,y,z)
             self.draw_relics({(0,0):kind})
             glPopMatrix()
+        glColor3f(1,1,1)
+
+    def draw_grandhotel_fronts(self,layout,seed):
+        # Static fronts on solid guest-floor walls, never across an exit.
+        digits=("012345","12","01643","01236","5612","05623","056234","012","0123456","012356")
+        segments=((0,.029,.026,.006),(.016,.015,.006,.026),(.016,-.015,.006,.026),(0,-.029,.026,.006),(-.016,-.015,.006,.026),(-.016,.015,.006,.026),(0,0,.026,.006))
+        for cell,dx,dz,number,elevator in hotel_fronts(layout,seed):
+            x,y,z=layout.world(cell)
+            px,pz=x+dx*.48,z+dz*.48
+            def panel(h,width,height,color,depth=.032,shift=0.):
+                self.box((px-dx*depth-dz*shift,y+h,pz-dz*depth+dx*shift),
+                         (depth if dx else width,height,depth if dz else width),color)
+            if elevator:
+                panel(1.02,.91,2.04,(.22,.19,.15))
+                panel(1.02,.78,1.92,(.50,.48,.40),.050)
+                panel(1.02,.016,1.92,(.15,.14,.12),.081)
+                panel(2.10,.28,.10,(.18,.16,.13),.05)
+                panel(2.10,.045,.045,(.88,.53,.18),.085)
+            else:
+                panel(1.00,.83,2.00,(.24,.13,.075))
+                panel(1.00,.72,1.90,(.34,.19,.10),.05)
+                panel(1.45,.52,.66,(.26,.13,.07),.064)
+                panel(.53,.52,.63,(.26,.13,.07),.064)
+                panel(.95,.055,.055,(.83,.62,.25),.08,.25)
+                panel(1.74,.24,.10,(.70,.50,.20),.067)
+                for i,digit in enumerate(str(number)):
+                    for segment in digits[int(digit)]:
+                        shift,h,width,height=segments[int(segment)]
+                        panel(1.74+h,width,height,(.19,.12,.06),.09,(i-1)*.054+shift)
+                panel(2.08,.19,.14,(.49,.31,.13),.05)
+                panel(2.08,.14,.09,(.98,.78,.43),.075)
         glColor3f(1,1,1)
 
     def draw_tower_rails(self,layout):
@@ -1232,7 +1274,7 @@ class Renderer:
         if self.theme_name=='poolrooms' and self.pool_reflections:
             reflected=self.render_pool_reflection(atmosphere)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit'):
+        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit','grandhotel'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
