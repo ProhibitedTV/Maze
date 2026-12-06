@@ -84,6 +84,7 @@ class Archive:
             ("After hours",worlds["mall"],1),
             ("Upper landing",worlds["tower"],1),
             ("Last train",worlds["transit"],1),
+            ("Grand checkout",worlds["grandhotel"],1),
             ("Long way home",distance,1000),
         ]
         return {"sessions":runs,"chapters":chapters,"cleared":cleared,"relic_visits":relics,

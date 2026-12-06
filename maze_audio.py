@@ -32,6 +32,7 @@ CUES = {
     "mall_bed": (24,24,2,True,"Vacant 1990s shopping mall after closing, distant air conditioning and quiet spacious reverberation, no voices music alarms or crowd, seamless room tone"),
     "tower_bed": (24,24,2,True,"Empty concrete stairwell and service corridors, soft distant air movement, subtle hollow reverberation, seamless quiet ambience, no speech or music"),
     "transit_bed": (24,24,2,True,"Deserted underground railway station, distant ventilation and quiet mechanical reverberation, no voices, announcements or music, seamless ambient room tone"),
+    "grandhotel_bed": (24,24,2,True,"Empty grand hotel corridors and stairwell, soft distant ventilation, quiet warm reverberation, seamless room tone, no music or speech"),
 }
 
 def digest(path):

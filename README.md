@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -175,3 +175,7 @@ In Backrooms, Hotel, Mall and Transit, a small subset of seeds without a Wandere
 ### Architectural material relief
 
 Interior ceramic, concrete, anti-slip treads, terrazzo, carpet and wallpaper now receive original periodic height fields and precomputed tangent-space normal-derived shading. Recessed grout, pores, ribs and woven fibers add subtle directional microdetail while preserving the existing colors. The effect is baked into mipmapped textures once at initialization: no extra geometry, per-frame shader passes or runtime PBR lighting. Classic's original brick and sky textures are untouched. `--no-material-relief` restores the original interior textures.
+
+### Grand Hotel
+
+`--theme grandhotel` is a separate two-floor destination sharing the validated Tower navigation atlas and continuous staircase. Guest corridors use warm wallpaper, patterned carpet, numbered wood doors, warm ceiling fixtures and a closed decorative elevator front on each floor. Service stairs retain the concrete treads and handrails. Every front attaches to a solid wall, never crossing the route; both floors must be explored to reach the exit. Floor indicators, relics, audience voting, the Grand Checkout milestone and optional reviewed ambience are integrated. Existing Hotel and Tower layouts are preserved. Elevators are decorative, not transport. Footsteps use the hotel carpet cue for the chapter, including the stairwell.
