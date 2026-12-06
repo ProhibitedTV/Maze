@@ -37,6 +37,7 @@ jobs:
           python -c "import pygame,numpy as np; a,b=[pygame.surfarray.array3d(pygame.image.load('artifacts/'+n+'.png')).astype(float) for n in ('atmosphere-twilight','static-twilight')]; assert a.std()>8 and b.std()>8 and np.mean(np.abs(a-b))>0.1, 'atmosphere capture unchanged or blank'"
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme poolrooms --dynamic-atmosphere --fixed-step --frames 35 --capture artifacts/poolrooms.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme hotel --dynamic-atmosphere --fixed-step --frames 35 --capture artifacts/hotel.png
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_lamps.py
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/journey.log
