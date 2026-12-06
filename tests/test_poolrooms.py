@@ -35,6 +35,7 @@ class PoolroomsTests(unittest.TestCase):
     def test_rotation_and_poll(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"poolrooms"),"poolrooms")
+        self.assertEqual(j.advance(True,False),"hotel")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()
         p.begin("overgrowth",1)
