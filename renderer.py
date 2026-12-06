@@ -70,10 +70,13 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True,mall_reflections=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
+        self.mall_reflections=mall_reflections
+        self.mall_program=0
+        self.mall_reflection_failed=False
         self.pool_caustics=pool_caustics
         self.contact_enabled=contact_shadows
         self.contact=ContactShadows(width,height)
@@ -127,6 +130,7 @@ class Renderer:
         self.display_list = glGenLists(1)
         self.water_list=glGenLists(1)
         self.train_list=glGenLists(1)
+        self.mall_floor_list=glGenLists(1)
         self.caustic_list=glGenLists(1)
         self.lamp_pools=()
 
@@ -161,6 +165,8 @@ class Renderer:
             self.train_width=width
             self.train_seed=seed
             self.build_transit_car()
+        if self.theme_name=='mall':
+            self.build_mall_floor(maze)
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
             self.build_caustics(maze)
@@ -506,6 +512,59 @@ class Renderer:
                 glVertex3f(px,y,pz)
         glEnd()
 
+    def build_mall_floor(self,maze):
+        # Exactly the same polygons as the opaque floor: depth equality masks
+        # walls, destination markings and relics without screen-space leakage.
+        glNewList(self.mall_floor_list,GL_COMPILE)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,wall in enumerate(row):
+                if not wall:
+                    for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                        glVertex3f(x+a,0.,z+b)
+        glEnd()
+        glEndList()
+
+    def ensure_mall_reflection(self):
+        if self.mall_reflection_failed:
+            return False
+        if not self.ensure_reflection():
+            self.mall_reflection_failed=True
+            return False
+        if self.mall_program:
+            return True
+        try:
+            self.mall_program=create_shader_program(ROOT/"shaders/mall_floor.vert",ROOT/"shaders/mall_floor.frag")
+            self.mall_uniforms={n:glGetUniformLocation(self.mall_program,n) for n in
+                ("reflectionTex","screenSize","eyePosition","fogDensity")}
+            return True
+        except Exception:
+            self.mall_reflection_failed=True
+            print("MAZE MALL: reflection unavailable; retaining matte terrazzo",flush=True)
+            return False
+
+    def draw_mall_reflection(self,atmosphere):
+        glUseProgram(self.mall_program)
+        u=self.mall_uniforms
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D,self.reflection_color)
+        glUniform1i(u["reflectionTex"],0)
+        glUniform2f(u["screenSize"],self.width,self.height)
+        glUniform3f(u["eyePosition"],*self.camera.position)
+        glUniform1f(u["fogDensity"],atmosphere.fog_density)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        glDepthFunc(GL_EQUAL)
+        try:
+            glCallList(self.mall_floor_list)
+        finally:
+            glDepthFunc(GL_LESS)
+            glDepthMask(GL_TRUE)
+            glDisable(GL_BLEND)
+            glUseProgram(0)
+            glBindTexture(GL_TEXTURE_2D,0)
+
     def draw_mall(self,maze,end,seed):
         cells=[(x,z) for z in range(1,len(maze)-1) for x in range(1,len(maze[0])-1) if not maze[z][x]]
         glEnable(GL_TEXTURE_2D)
@@ -786,7 +845,7 @@ class Renderer:
             glBindRenderbuffer(GL_RENDERBUFFER,0)
             glBindTexture(GL_TEXTURE_2D,0)
 
-    def render_pool_reflection(self,atmosphere):
+    def render_pool_reflection(self,atmosphere,plane=WATER):
         if not self.ensure_reflection():
             return False
         glBindFramebuffer(GL_FRAMEBUFFER,self.reflection_fbo)
@@ -796,10 +855,12 @@ class Renderer:
             glMatrixMode(GL_PROJECTION)
             glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
             glMatrixMode(GL_MODELVIEW)
-            view=self.camera.get_view_matrix()@reflection_matrix()
+            mirror=reflection_matrix()
+            mirror[1,3]=2.*plane
+            view=self.camera.get_view_matrix()@mirror
             glLoadMatrixf(view.flatten("F"))
             # Clip the submerged geometry at the actual water plane.
-            glClipPlane(GL_CLIP_PLANE0,(0.,1.,0.,-WATER))
+            glClipPlane(GL_CLIP_PLANE0,(0.,1.,0.,-plane-1e-5 if plane==0. else -plane))
             glEnable(GL_CLIP_PLANE0)
             glFogfv(GL_FOG_COLOR,(*self.theme['fog'],1.))
             glFogi(GL_FOG_MODE,GL_EXP2)
@@ -1134,6 +1195,9 @@ class Renderer:
 
     def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
         reflected=False
+        mall_reflected=False
+        if self.theme_name=='mall' and self.mall_reflections and self.ensure_mall_reflection():
+            mall_reflected=self.render_pool_reflection(atmosphere,plane=0.)
         if self.theme_name=='poolrooms' and self.pool_reflections:
             reflected=self.render_pool_reflection(atmosphere)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
@@ -1151,6 +1215,8 @@ class Renderer:
         glCallList(self.display_list)
         if self.theme_name=='transit' and self.transit_trains:
             self.draw_transit_train(atmosphere.transit_time)
+        if mall_reflected:
+            self.draw_mall_reflection(atmosphere)
         if self.contact_enabled and self.theme_name in INTERIORS:
             self.contact.draw(self.camera)
         if self.theme_name=='poolrooms':
@@ -1210,6 +1276,9 @@ class Renderer:
         glDeleteLists(self.display_list,1)
         glDeleteLists(self.water_list,1)
         glDeleteLists(self.train_list,1)
+        glDeleteLists(self.mall_floor_list,1)
+        if self.mall_program:
+            glDeleteProgram(self.mall_program)
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
