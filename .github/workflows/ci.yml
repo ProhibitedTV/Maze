@@ -32,12 +32,13 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme overgrowth --fixed-step --frames 35 --capture artifacts/overgrowth.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme observatory --fixed-step --frames 35 --capture artifacts/observatory.png
           set -o pipefail
-          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
+          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/journey.log
           grep -F 'MAZE PASSAGE: sanctuary' artifacts/journey.log
           grep -F 'MAZE PASSAGE: backrooms' artifacts/journey.log
           grep -F 'MAZE PASSAGE: overgrowth' artifacts/journey.log
           grep -F 'MAZE OBS: http://127.0.0.1:8766/' artifacts/journey.log
+          grep -F 'MAZE POLL: twilight, sanctuary, backrooms' artifacts/journey.log
           SECRET_SEED=$(python -c 'from main import restart_maze; from expedition import plan_relics; print(next(s for s in range(10000) for m,t in [restart_maze(5,5,s,"direct")] if any(p in t.path and k==2 for p,k in plan_relics(m,t.path[0],t.path[-1],s).items())))' )
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed "$SECRET_SEED" --theme journey --size 5 --mode direct --broadcast --fixed-step --frames 600 --capture artifacts/secret.png | tee artifacts/secret.log
           grep -F 'MAZE SECRET: observatory unlocked by rare discovery' artifacts/secret.log

@@ -14,6 +14,7 @@ from expedition import Expedition
 from spectator import Spectator
 from archive import Archive
 from astral import Journey,SECRET_WORLD
+from audience import WorldPoll
 import sqlite3
 
 
@@ -39,6 +40,7 @@ def main(argv=None):
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
     parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","observatory","journey"),default="classic")
+    parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
     parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
@@ -46,6 +48,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
+    if args.audience_polls and (not args.broadcast or args.theme!='journey'):
+        parser.error('--audience-polls requires --broadcast --theme journey')
     if (args.archive or args.no_archive) and not args.broadcast:
         parser.error('archive options require --broadcast')
     if args.archive and args.no_archive:
@@ -66,6 +70,7 @@ def main(argv=None):
     spectator = None
     archive = None
     expedition = Expedition() if args.broadcast else None
+    poll=WorldPoll() if args.audience_polls else None
     try:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION,3)
@@ -84,6 +89,9 @@ def main(argv=None):
         maze,tour = restart_maze(args.size,args.size,seed,args.mode,journey.current)
         if expedition:
             expedition.begin(maze,tour,journey.current,seed)
+            if poll:
+                poll.begin(journey.current,expedition.chapter)
+                print('MAZE POLL: '+', '.join(poll.options),flush=True)
             spectator=Spectator(args.overlay_port)
             if not args.no_archive and (args.archive is not None or not args.frames):
                 path=args.archive or Path(__file__).resolve().parent/'data'/'expedition.sqlite3'
@@ -98,6 +106,7 @@ def main(argv=None):
             print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
         renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
         passage=Passage()
+        manual_skip=False
         if not args.silent:
             sound=Soundscape(args.audio_dir,args.volume)
             sound.change(journey.current)
@@ -118,7 +127,13 @@ def main(argv=None):
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                     paused = not paused
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                    passage.request(immediate=True)
+                    if passage.phase=='walk':
+                        manual_skip=True
+                        passage.request(immediate=True)
+                elif poll and event.type==pygame.KEYDOWN and event.key in (pygame.K_0,pygame.K_1,pygame.K_2,pygame.K_3):
+                    if poll.select(event.key-pygame.K_0):
+                        print('MAZE POLL: operator selection '+str(poll.selected),flush=True)
+                        publish_elapsed=1.
             if not running:
                 break
             if not paused:
@@ -132,7 +147,13 @@ def main(argv=None):
                 if passage.advance(dt):
                     seed+=1
                     previous=journey.current
-                    journey.advance(cleared=bool(expedition and expedition.done),rare=bool(expedition and expedition.rare_found))
+                    cleared=bool(expedition and expedition.done and not manual_skip)
+                    choice=poll.consume(cleared) if poll else None
+                    if choice:
+                        expedition.event('Audience chose '+choice.title(),'world')
+                        print('MAZE POLL: accepted '+choice,flush=True)
+                    journey.advance(cleared=cleared,rare=bool(expedition and expedition.rare_found),choice=choice)
+                    manual_skip=False
                     if expedition and previous!=SECRET_WORLD and journey.current==SECRET_WORLD:
                         expedition.event('Astral passage revealed — secret world unlocked','rare')
                         print('MAZE SECRET: observatory unlocked by rare discovery',flush=True)
@@ -140,6 +161,10 @@ def main(argv=None):
                     maze,tour=restart_maze(args.size,args.size,seed,args.mode,journey.current)
                     if expedition:
                         expedition.begin(maze,tour,journey.current,seed)
+                        if poll:
+                            poll.begin(journey.current,expedition.chapter)
+                            if poll.options:
+                                print('MAZE POLL: '+', '.join(poll.options),flush=True)
                     renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
                     if sound:
                         sound.change(journey.current)
@@ -165,7 +190,9 @@ def main(argv=None):
             if spectator:
                 publish_elapsed+=dt
                 if publish_elapsed>=.25:
-                    spectator.publish(expedition.snapshot(tour,passage.phase,paused))
+                    state=expedition.snapshot(tour,passage.phase,paused)
+                    state['poll']=poll.snapshot() if poll else None
+                    spectator.publish(state)
                     publish_elapsed=0.
             camera.follow(tour.position,tour.yaw)
             renderer.render(passage.opacity)
