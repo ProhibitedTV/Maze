@@ -42,6 +42,7 @@ class GrandHotelTests(unittest.TestCase):
     def test_journey_and_vote(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"grandhotel"),"grandhotel")
+        self.assertEqual(j.advance(True,False),"jungle")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("transit",1)
         self.assertIn("grandhotel",p.options)
