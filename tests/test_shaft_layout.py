@@ -1,6 +1,6 @@
 import unittest
 from main import restart_maze
-from shaft_layout import fixture_cells,nearby_beams,MAX_BEAMS
+from shaft_layout import fixture_cells,nearby_beams,MAX_BEAMS,viewer_weight
 from liminal import light_plan
 
 class ShaftLayoutTests(unittest.TestCase):
@@ -24,3 +24,15 @@ class ShaftLayoutTests(unittest.TestCase):
                     self.assertEqual(selected,nearby_beams(lights,eye))
                     self.assertTrue(set(selected)<=lights)
                     self.assertTrue(all((x-eye[0])**2+(z-eye[2])**2<=3.1**2 for x,z in selected))
+
+
+    def test_viewer_weight_fades_inside_volume_and_at_range(self):
+        p=(1,1)
+        self.assertEqual(viewer_weight(p,(1,.62,1)),0.)
+        self.assertEqual(viewer_weight(p,(1.5,.62,1)),0.)
+        self.assertGreater(viewer_weight(p,(2,.62,1)),.9)
+        self.assertEqual(viewer_weight(p,(3,.62,1)),1.)
+        self.assertEqual(viewer_weight(p,(5,.62,1)),0.)
+        values=[viewer_weight(p,(1+i*.01,.62,1)) for i in range(401)]
+        self.assertTrue(all(0<=v<=1 for v in values))
+        self.assertLess(max(abs(a-b) for a,b in zip(values,values[1:])),.04)
