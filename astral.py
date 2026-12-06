@@ -5,7 +5,7 @@ import numpy as np
 from pathfinding import find_neighbors
 
 ORIGINAL_WORLDS=("classic","twilight","sanctuary","backrooms","overgrowth")
-NORMAL_WORLDS=ORIGINAL_WORLDS+("poolrooms","hotel","mall","tower")
+NORMAL_WORLDS=ORIGINAL_WORLDS+("poolrooms","hotel","mall","tower","transit")
 SECRET_WORLD="observatory"
 MONUMENT_LIMIT=24
 
