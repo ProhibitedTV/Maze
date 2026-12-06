@@ -1,5 +1,6 @@
 """Deterministic discovery and bounded spectator telemetry, independent of rendering."""
 import random
+from community import CommunityExpedition
 from pathfinding import find_neighbors
 
 RELICS = (
@@ -38,6 +39,7 @@ class Expedition:
         self.pending_discoveries=[]
         self.pending_clears=[]
         self.archive_summary=None
+        self.community=CommunityExpedition()
 
     def event(self,message,kind="info"):
         self.serial+=1
@@ -88,6 +90,8 @@ class Expedition:
             self.completed+=1
             self.pending_clears.append((self.chapter,self.theme))
             self.event("Labyrinth cleared","complete")
+        if self.community.observe(self.completed,self.total_relics,self.total_distance):
+            self.event("Community expedition "+str(self.community.completed)+" completed","complete")
 
     @property
     def rare_found(self):
@@ -106,4 +110,5 @@ class Expedition:
                 "discovered":len(self.visited),"dead_ends":self.dead_ends,"junctions":self.junctions,
                 "phase":"paused" if paused else phase,"map":{"radius":radius,"cells":cells,
                 "position":[round(x-cx,3),round(z-cz,3)],"yaw":round(tour.yaw,4)},
-                "events":list(self.events),"archive":self.archive_summary}
+                "events":list(self.events),"archive":self.archive_summary,
+                "community":self.community.snapshot()}
