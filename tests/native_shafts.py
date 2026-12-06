@@ -34,7 +34,10 @@ def capture(name):
 try:
     maze,tour=restart_maze(21,21,95,theme="backrooms")
     renderer.set_maze(maze,tour.path[-1],95)
-    camera.follow((1,1),tour.yaw)
+    # Observe the entrance fixture from an adjacent open cell, not from inside it.
+    target=(1,1)
+    neighbor=find_neighbors(maze,target)[0]
+    camera.follow(neighbor,heading(neighbor,target))
     renderer.shafts_enabled=False
     renderer.render()
     a=capture("off")
@@ -43,6 +46,7 @@ try:
     b=capture("on")
     assert renderer.shafts.program and not renderer.shafts.failed
     delta=(b-a).mean(axis=2)
+    print("MAZE SHAFTS: changed",int(np.count_nonzero(delta>2)),"unchanged",int(np.count_nonzero(abs(delta)<1)),"peak",float(delta.max()),flush=True)
     assert np.count_nonzero(delta>2)>250,"no visible scattering"
     assert np.count_nonzero(abs(delta)<1)>250,"effect is not localized"
     assert np.min(delta)>=-1
