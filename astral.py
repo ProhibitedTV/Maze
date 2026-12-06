@@ -20,19 +20,28 @@ class Journey:
         self.allow_secret=theme=="journey" and broadcast and secret_worlds
         self.index=0
         self.in_secret=False
+        self.return_index=None
 
     @property
     def current(self):
         return SECRET_WORLD if self.in_secret else self.worlds[self.index]
 
-    def advance(self,cleared=False,rare=False):
+    def advance(self,cleared=False,rare=False,choice=None):
         if self.in_secret:
             self.in_secret=False
-            self.index=(self.index+1)%len(self.worlds)
-        elif self.allow_secret and cleared and rare:
+            self.index=self.return_index
+            self.return_index=None
+            return self.current
+        next_index=(self.index+1)%len(self.worlds)
+        # Only an ordinary completed journey chapter may select a different world.
+        if (cleared and len(self.worlds)>1 and choice in self.worlds
+                and choice!=self.current):
+            next_index=self.worlds.index(choice)
+        if self.allow_secret and cleared and rare:
             self.in_secret=True
+            self.return_index=next_index
         else:
-            self.index=(self.index+1)%len(self.worlds)
+            self.index=next_index
         return self.current
 
 
