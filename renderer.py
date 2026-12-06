@@ -375,7 +375,32 @@ class Renderer:
                 glVertex3f(x+math.cos(theta)*r,.011,z+math.sin(theta)*r)
         glEnd()
 
-    def render(self,fade=0.0):
+    @staticmethod
+    def draw_encounter(pose):
+        (x,z),(dx,dz),alpha=pose
+        # A depth-tested silhouette in corridor space, with no collision body.
+        # Two layers give the hooded figure a dim, cool rim against dark walls.
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        def polygon(points,color,offset=0.):
+            glColor4f(*color,alpha)
+            glBegin(GL_POLYGON)
+            for u,y in points:
+                glVertex3f(x-dz*u-dx*offset,y,z+dx*u-dz*offset)
+            glEnd()
+        polygon(((-.21,.13),(.21,.13),(.13,.79),(.08,.96),(-.08,.96),(-.13,.79)),(.16,.26,.29))
+        polygon(((-.185,.15),(.185,.15),(.105,.77),(.065,.91),(-.065,.91),(-.105,.77)),(.035,.05,.065),.003)
+        polygon(((-.102,.86),(.102,.86),(.115,1.01),(.065,1.13),(-.065,1.13),(-.115,1.01)),(.19,.30,.33),.004)
+        polygon(((-.073,.90),(.073,.90),(.078,1.015),(.038,1.08),(-.038,1.08),(-.078,1.015)),(.025,.035,.045),.007)
+        polygon(((-.12,.04),(-.04,.04),(-.04,.22),(-.12,.22)),(.045,.065,.075),.008)
+        polygon(((.04,.04),(.12,.04),(.12,.22),(.04,.22)),(.045,.065,.075),.008)
+        glDepthMask(GL_TRUE)
+        glDisable(GL_BLEND)
+        glColor4f(1,1,1,1)
+
+    def render(self,fade=0.0,encounter=None):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
         if self.theme_name!='backrooms':
             self.sky()
@@ -389,6 +414,8 @@ class Renderer:
             glFogf(GL_FOG_DENSITY,0.065)
             glEnable(GL_FOG)
         glCallList(self.display_list)
+        if encounter:
+            self.draw_encounter(encounter)
         glDisable(GL_FOG)
         if fade>0:
             self.fade_overlay(fade)

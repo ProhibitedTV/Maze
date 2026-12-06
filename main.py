@@ -15,6 +15,7 @@ from spectator import Spectator
 from archive import Archive
 from astral import Journey,SECRET_WORLD
 from audience import WorldPoll
+from encounters import plan_wanderer
 import sqlite3
 
 
@@ -41,6 +42,8 @@ def main(argv=None):
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
     parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","observatory","journey"),default="classic")
     parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
+    parser.add_argument("--no-encounters",action="store_true",help="Disable mysterious sightings in broadcast mode")
+    parser.add_argument("--encounter-capture",help="Capture an actual visible encounter during a finite rehearsal")
     parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
@@ -58,6 +61,8 @@ def main(argv=None):
         parser.error('--overlay-port must be 1–65535')
     if not 0<=args.volume<=1:
         parser.error('--volume must be between 0 and 1')
+    if args.encounter_capture and (not args.broadcast or args.no_encounters or not args.frames):
+        parser.error('--encounter-capture requires finite broadcast mode with encounters enabled')
     if args.frames < 0 or ((args.capture or args.fixed_step) and not args.frames):
         parser.error("invalid frame/capture combination")
     import pygame
@@ -105,6 +110,9 @@ def main(argv=None):
                     archive=None
             print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
         renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
+        wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters else None
+        witnessed=False
+        encounter_captured=False
         passage=Passage()
         manual_skip=False
         if not args.silent:
@@ -165,6 +173,8 @@ def main(argv=None):
                             poll.begin(journey.current,expedition.chapter)
                             if poll.options:
                                 print('MAZE POLL: '+', '.join(poll.options),flush=True)
+                    wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters else None
+                    witnessed=False
                     renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
                     if sound:
                         sound.change(journey.current)
@@ -195,9 +205,23 @@ def main(argv=None):
                     spectator.publish(state)
                     publish_elapsed=0.
             camera.follow(tour.position,tour.yaw)
-            renderer.render(passage.opacity)
+            pose=wanderer.pose(tour) if wanderer and passage.phase=='walk' else None
+            renderer.render(passage.opacity,encounter=pose)
+            if pose and pose[2]>=.6:
+                if not witnessed:
+                    witnessed=True
+                    expedition.event('A silent wanderer appeared ahead','encounter')
+                    print('MAZE ENCOUNTER: silent wanderer presented',flush=True)
+                if args.encounter_capture and not encounter_captured:
+                    glFinish()
+                    glPixelStorei(GL_PACK_ALIGNMENT,1)
+                    pixels=glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE)
+                    pygame.image.save(pygame.image.frombytes(pixels,(width,height),"RGB",True),args.encounter_capture)
+                    encounter_captured=True
             frame += 1
             if args.frames and frame >= args.frames:
+                if args.encounter_capture and not encounter_captured:
+                    raise RuntimeError('No visible encounter captured in rehearsal')
                 glFinish()
                 if glGetError() != GL_NO_ERROR:
                     raise RuntimeError("OpenGL smoke test reported an error")

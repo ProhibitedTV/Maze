@@ -44,7 +44,10 @@ jobs:
           grep -F 'MAZE SECRET: observatory unlocked by rare discovery' artifacts/secret.log
           grep -F 'MAZE PASSAGE: observatory' artifacts/secret.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/secret.log
-          python -c "import pygame; from pathlib import Path; pygame.init(); paths=[Path('artifacts')/name for name in ('maze.png','twilight.png','sanctuary.png','backrooms.png','overgrowth.png','observatory.png')]; surfaces=[pygame.image.load(str(p)) for p in paths]; assert all(s.get_size()==(1280,720) and pygame.surfarray.array3d(s).std()>8 for s in surfaces), 'blank capture'"
+          WANDERER_SEED=$(python -c 'from main import restart_maze; from encounters import plan_wanderer; print(next(s for s in range(10000) for m,t in [restart_maze(21,21,s,"direct",theme="backrooms")] for w in [plan_wanderer(t.path,s)] if w and w.start<=5))')
+          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed "$WANDERER_SEED" --theme backrooms --mode direct --broadcast --fixed-step --frames 480 --encounter-capture artifacts/wanderer.png | tee artifacts/wanderer.log
+          grep -F 'MAZE ENCOUNTER: silent wanderer presented' artifacts/wanderer.log
+          python -c "import pygame; from pathlib import Path; pygame.init(); paths=[Path('artifacts')/name for name in ('maze.png','twilight.png','sanctuary.png','backrooms.png','overgrowth.png','observatory.png','wanderer.png')]; surfaces=[pygame.image.load(str(p)) for p in paths]; assert all(s.get_size()==(1280,720) and pygame.surfarray.array3d(s).std()>8 for s in surfaces), 'blank capture'"
       - uses: actions/upload-artifact@v4
         with:
           name: maze-native-capture
@@ -52,3 +55,4 @@ jobs:
             artifacts/*.png
             artifacts/journey.log
             artifacts/secret.log
+            artifacts/wanderer.log
