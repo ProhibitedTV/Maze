@@ -56,7 +56,6 @@ function draw(s){
  row.append(label,bar,count);return row;
  }));
  }
- el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
 function unavailable(){
  el('world').textContent='Awaiting expedition';el('stats').textContent='';
