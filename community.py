@@ -1,4 +1,7 @@
 """Bounded, session-local cooperative goals based only on observed exploration."""
+import math
+
+
 class CommunityExpedition:
     TARGETS=(("Labyrinths cleared",3),("Relics discovered",5),("Distance traveled (m)",300))
 
@@ -19,5 +22,5 @@ class CommunityExpedition:
 
     def snapshot(self):
         return {"round":self.completed+1,"completed":self.completed,
-                "goals":[{"name":name,"progress":round(min(v,target),1),"target":target}
+                "goals":[{"name":name,"progress":math.floor(min(v,target)*10)/10,"target":target}
                          for v,(name,target) in zip(self.progress,self.TARGETS)]}
