@@ -167,3 +167,7 @@ Run `python benchmark_render.py --theme all --quality compare --width 1920 --hei
 ### Polished mall terrazzo
 
 The Mall uses a half-resolution planar reflection of existing architecture, filtered for stone roughness and composited only on depth-matched floor polygons. Grazing-angle reflectivity and grout attenuation preserve the original terrazzo; this is not animated water or a mirror finish. Destination markings, relics, walls and storefronts remain opaque. The reflection buffer is shared with Poolrooms, and the performance benchmark compares this effect on/off. `--no-mall-reflections` restores matte terrazzo; failed initialization also falls back. Only the active reflective world incurs an extra geometry render.
+
+### Impossible doorway sightings
+
+In Backrooms, Hotel, Mall and Transit, a small subset of seeds without a Wanderer can present an ephemeral, luminous doorway ahead on a verified straight route. It fades before the explorer reaches it; it is decorative, not a portal, and does not unlock the Observatory. Journal and highlight requests use the existing encounter event only when the visible pose reaches its acceptance opacity. Both initial and subsequent multi-level chapters disable atlas-space apparitions. `--no-encounters` disables both kinds. The original Wanderer seed distribution is unchanged.
