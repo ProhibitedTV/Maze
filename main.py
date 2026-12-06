@@ -13,12 +13,13 @@ from soundscape import Soundscape
 from expedition import Expedition
 from spectator import Spectator
 from archive import Archive
+from astral import Journey,SECRET_WORLD
 import sqlite3
 
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
     maze,start,end = generate_maze(width,height,seed=seed)
-    if theme=='backrooms':
+    if theme in ('backrooms',SECRET_WORLD):
         open_rooms(maze,seed)
     path = explore_path(start,end,maze,seed=seed) if mode == 'explore' else find_path(start,end,maze)
     return maze,Tour(path)
@@ -37,7 +38,8 @@ def main(argv=None):
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","observatory","journey"),default="classic")
+    parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
@@ -76,13 +78,12 @@ def main(argv=None):
         camera = Camera()
         width,height = screen.get_size()
         camera.aspect_ratio = width/height
-        themes=("classic","twilight","sanctuary","backrooms","overgrowth") if args.theme=="journey" else (args.theme,)
-        chapter=0
-        renderer = Renderer(camera,width,height,theme=themes[chapter])
+        journey=Journey(args.theme,args.broadcast,not args.no_secret_worlds)
+        renderer = Renderer(camera,width,height,theme=journey.current)
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
-        maze,tour = restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
+        maze,tour = restart_maze(args.size,args.size,seed,args.mode,journey.current)
         if expedition:
-            expedition.begin(maze,tour,themes[chapter],seed)
+            expedition.begin(maze,tour,journey.current,seed)
             spectator=Spectator(args.overlay_port)
             if not args.no_archive and (args.archive is not None or not args.frames):
                 path=args.archive or Path(__file__).resolve().parent/'data'/'expedition.sqlite3'
@@ -99,7 +100,7 @@ def main(argv=None):
         passage=Passage()
         if not args.silent:
             sound=Soundscape(args.audio_dir,args.volume)
-            sound.change(themes[chapter])
+            sound.change(journey.current)
         clock = pygame.time.Clock()
         frame = 0
         paused = False
@@ -130,15 +131,19 @@ def main(argv=None):
                             expedition.observe(tour,dt)
                 if passage.advance(dt):
                     seed+=1
-                    chapter=(chapter+1)%len(themes)
-                    renderer.set_theme(themes[chapter])
-                    maze,tour=restart_maze(args.size,args.size,seed,args.mode,themes[chapter])
+                    previous=journey.current
+                    journey.advance(cleared=bool(expedition and expedition.done),rare=bool(expedition and expedition.rare_found))
+                    if expedition and previous!=SECRET_WORLD and journey.current==SECRET_WORLD:
+                        expedition.event('Astral passage revealed — secret world unlocked','rare')
+                        print('MAZE SECRET: observatory unlocked by rare discovery',flush=True)
+                    renderer.set_theme(journey.current)
+                    maze,tour=restart_maze(args.size,args.size,seed,args.mode,journey.current)
                     if expedition:
-                        expedition.begin(maze,tour,themes[chapter],seed)
+                        expedition.begin(maze,tour,journey.current,seed)
                     renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
                     if sound:
-                        sound.change(themes[chapter])
-                    print(f"MAZE PASSAGE: {themes[chapter]} seed={seed}",flush=True)
+                        sound.change(journey.current)
+                    print(f"MAZE PASSAGE: {journey.current} seed={seed}",flush=True)
             if sound:
                 sound.update(tour.index+tour.progress,passage.opacity,passage.phase=='walk',paused)
             if archive:
