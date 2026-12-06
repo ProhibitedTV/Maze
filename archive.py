@@ -81,6 +81,7 @@ class Archive:
             ("Beyond the stars",worlds[SECRET_WORLD],1),
             ("Still waters",worlds["poolrooms"],1),
             ("Late checkout",worlds["hotel"],1),
+            ("After hours",worlds["mall"],1),
             ("Long way home",distance,1000),
         ]
         return {"sessions":runs,"chapters":chapters,"cleared":cleared,"relic_visits":relics,
