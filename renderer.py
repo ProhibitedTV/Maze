@@ -10,6 +10,7 @@ from liminal import CEILING_HEIGHT,LAMP_BOTTOM,light_plan,wallpaper_pixels,carpe
 import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 from expedition import RELICS
+from atmosphere import NEUTRAL
 from astral import sky_pixels,marble_pixels,monuments,armillary_rings
 
 ROOT = Path(__file__).resolve().parent
@@ -84,7 +85,7 @@ class Renderer:
         glBindBuffer(GL_ARRAY_BUFFER,0)
         self.display_list = glGenLists(1)
 
-    def sky(self):
+    def sky(self,atmosphere=NEUTRAL):
         glUseProgram(self.program)
         glDepthMask(GL_FALSE)
         glDepthFunc(GL_LEQUAL)
@@ -95,7 +96,7 @@ class Renderer:
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D,self.astral_sky if self.theme_name=='observatory' else self.skybox_texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),self.theme["sky"])
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,self.theme["sky"]*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -400,10 +401,10 @@ class Renderer:
         glDisable(GL_BLEND)
         glColor4f(1,1,1,1)
 
-    def render(self,fade=0.0,encounter=None):
+    def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
         if self.theme_name!='backrooms':
-            self.sky()
+            self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
         glMatrixMode(GL_MODELVIEW)
@@ -411,14 +412,16 @@ class Renderer:
         if self.theme['fog'] is not None:
             glFogfv(GL_FOG_COLOR,(*self.theme['fog'],1.0))
             glFogi(GL_FOG_MODE,GL_EXP2)
-            glFogf(GL_FOG_DENSITY,0.065)
+            glFogf(GL_FOG_DENSITY,atmosphere.fog_density)
             glEnable(GL_FOG)
         glCallList(self.display_list)
         if encounter:
             self.draw_encounter(encounter)
         glDisable(GL_FOG)
-        if fade>0:
-            self.fade_overlay(fade)
+        # Compose the slow ambient dip and passage fade in one screen quad.
+        alpha=1-(1-fade)*(1-atmosphere.dim)
+        if alpha>0:
+            self.fade_overlay(alpha)
 
     @staticmethod
     def fade_overlay(alpha):

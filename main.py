@@ -18,6 +18,7 @@ from audience import WorldPoll
 from stream_chat import ChatBridge
 from obs_highlights import OBSReplay,Highlights
 from encounters import plan_wanderer
+from atmosphere import Atmosphere
 import sqlite3
 
 
@@ -51,6 +52,8 @@ def main(argv=None):
     parser.add_argument("--no-encounters",action="store_true",help="Disable mysterious sightings in broadcast mode")
     parser.add_argument("--encounter-capture",help="Capture an actual visible encounter during a finite rehearsal")
     parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
+    parser.add_argument("--dynamic-atmosphere",action=argparse.BooleanOptionalAction,default=None,
+                        help="Slow seeded changes in fog, sky and ambient brightness (default on for broadcasts)")
     parser.add_argument("--fixed-step",action="store_true",help="Deterministic capture timing; requires --frames")
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
@@ -115,6 +118,8 @@ def main(argv=None):
         journey=Journey(args.theme,args.broadcast,not args.no_secret_worlds)
         renderer = Renderer(camera,width,height,theme=journey.current)
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
+        dynamic=args.broadcast if args.dynamic_atmosphere is None else args.dynamic_atmosphere
+        atmosphere=Atmosphere(journey.current,seed,dynamic)
         maze,tour = restart_maze(args.size,args.size,seed,args.mode,journey.current)
         if expedition:
             expedition.begin(maze,tour,journey.current,seed)
@@ -172,6 +177,7 @@ def main(argv=None):
             if not running:
                 break
             if not paused:
+                atmosphere.advance(dt)
                 if passage.phase=="walk":
                     if tour.finished:
                         passage.request()
@@ -193,6 +199,7 @@ def main(argv=None):
                         expedition.event('Astral passage revealed — secret world unlocked','rare')
                         print('MAZE SECRET: observatory unlocked by rare discovery',flush=True)
                     renderer.set_theme(journey.current)
+                    atmosphere=Atmosphere(journey.current,seed,dynamic)
                     maze,tour=restart_maze(args.size,args.size,seed,args.mode,journey.current)
                     if expedition:
                         expedition.begin(maze,tour,journey.current,seed)
@@ -237,7 +244,7 @@ def main(argv=None):
                     publish_elapsed=0.
             camera.follow(tour.position,tour.yaw)
             pose=wanderer.pose(tour) if wanderer and passage.phase=='walk' else None
-            renderer.render(passage.opacity,encounter=pose)
+            renderer.render(passage.opacity,encounter=pose,atmosphere=atmosphere.sample())
             if pose and pose[2]>=.6:
                 if not witnessed:
                     witnessed=True
