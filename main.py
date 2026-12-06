@@ -20,7 +20,7 @@ from astral import Journey,SECRET_WORLD
 from audience import WorldPoll
 from stream_chat import ChatBridge
 from obs_highlights import OBSReplay,Highlights
-from encounters import plan_wanderer
+from encounters import plan_encounter,ThresholdApparition
 from atmosphere import Atmosphere
 import sqlite3
 
@@ -158,7 +158,7 @@ def main(argv=None):
                     archive=None
             print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
         renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
-        wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters and not tour.layout else None
+        wanderer=plan_encounter(tour,seed,journey.current) if expedition and not args.no_encounters else None
         witnessed=False
         encounter_captured=False
         passage=Passage()
@@ -223,7 +223,7 @@ def main(argv=None):
                             poll.begin(journey.current,expedition.chapter)
                             if poll.options:
                                 print('MAZE POLL: '+', '.join(poll.options),flush=True)
-                    wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters else None
+                    wanderer=plan_encounter(tour,seed,journey.current) if expedition and not args.no_encounters else None
                     witnessed=False
                     renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
                     if sound:
@@ -261,12 +261,13 @@ def main(argv=None):
             x,y,z=tour.world_position
             camera.follow((x,z),tour.yaw,y)
             pose=wanderer.pose(tour) if wanderer and passage.phase=='walk' else None
-            renderer.render(passage.opacity,encounter=pose,atmosphere=atmosphere.sample())
+            threshold=isinstance(wanderer,ThresholdApparition)
+            renderer.render(passage.opacity,encounter=pose,atmosphere=atmosphere.sample(),threshold=threshold)
             if pose and pose[2]>=.6:
                 if not witnessed:
                     witnessed=True
-                    expedition.event('A silent wanderer appeared ahead','encounter')
-                    print('MAZE ENCOUNTER: silent wanderer presented',flush=True)
+                    expedition.event('An impossible doorway appeared ahead' if threshold else 'A silent wanderer appeared ahead','encounter')
+                    print('MAZE ENCOUNTER: impossible doorway presented' if threshold else 'MAZE ENCOUNTER: silent wanderer presented',flush=True)
                 if args.encounter_capture and not encounter_captured:
                     glFinish()
                     glPixelStorei(GL_PACK_ALIGNMENT,1)
