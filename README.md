@@ -159,3 +159,7 @@ The session-local board tracks real clears (3), relic discoveries (5) and distan
 ### Viewer onboarding and standby
 
 The OBS overlay explains the expedition, shows current floor and cooperative progress, highlights a uniquely leading connected chat vote, and presents a brief world-entry card on a real chapter change. Ties and disconnected voting do not show a leader. On feed loss the overlay shows a full-frame standby screen and hides stale data; a fresh connection restores live panels without replaying an old chapter announcement. The standalone `obs-standby.html` may also be used as an OBS local browser source before starting the game. No streaming settings are modified automatically.
+
+### Impossible doorway sightings
+
+In Backrooms, Hotel, Mall and Transit, a small subset of seeds without a Wanderer can present an ephemeral, luminous doorway ahead on a verified straight route. It fades before the explorer reaches it; it is decorative, not a portal, and does not unlock the Observatory. Journal and highlight requests use the existing encounter event only when the visible pose reaches its acceptance opacity. Both initial and subsequent multi-level chapters disable atlas-space apparitions. `--no-encounters` disables both kinds. The original Wanderer seed distribution is unchanged.
