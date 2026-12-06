@@ -27,6 +27,7 @@ CUES = {
     "earth_left": (2,0.45,1,False,"One soft shoe contact on dry soil and a few fallen leaves, natural isolated close Foley near start"),
     "earth_right": (2,0.45,1,False,"One quiet shoe step on leaf litter and earth, slightly different crunch, natural isolated close Foley near start"),
     "observatory_bed": (24,24,2,True,"Still open marble astronomical observatory at night, soft high-altitude wind and distant delicate architectural resonance, tranquil natural ambience, no speech, music or piercing tones"),
+    "poolrooms_bed": (24,24,2,True,"Quiet vacant tiled indoor pool, gentle water lapping, distant drops and spacious reverberation, seamless ambience, no voices or music"),
 }
 
 def digest(path):
