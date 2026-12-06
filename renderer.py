@@ -11,6 +11,7 @@ import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 from expedition import RELICS
 from atmosphere import NEUTRAL
+from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
 from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels
 from astral import sky_pixels,marble_pixels,monuments,armillary_rings
@@ -24,6 +25,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
+    'mall': {'floor': ((.65,.65,.59),(.65,.65,.59)), 'wall': (1.,1.,1.), 'fog': (.33,.38,.37), 'sky': 0.},
     'hotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.24,.17,.13), 'sky': 0.},
     'poolrooms': {'floor': ((.65,.80,.78),(.65,.80,.78)), 'wall': (1.,1.,1.), 'fog': (.22,.38,.40), 'sky': 0.},
     'observatory': {'floor': ((.45,.50,.64),(.61,.65,.76)), 'wall': (.70,.77,.93), 'fog': (.07,.10,.18), 'sky': 1.},
@@ -72,6 +74,7 @@ class Renderer:
         self.garden_texture=texture_from_pixels(ground_pixels())
         self.astral_sky=texture_from_pixels(sky_pixels())
         self.marble_texture=texture_from_pixels(marble_pixels())
+        self.mall_floor=texture_from_pixels(terrazzo_pixels())
         self.hotel_carpet=texture_from_pixels(hotel_carpet_pixels())
         self.hotel_wallpaper=texture_from_pixels(hotel_wallpaper_pixels())
         self.pool_tile=texture_from_pixels(tile_pixels())
@@ -123,6 +126,11 @@ class Renderer:
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='mall':
+            self.draw_mall(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='hotel':
             self.draw_hotel(maze,end,seed)
             self.draw_relics(relics or {})
@@ -193,6 +201,68 @@ class Renderer:
         self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_mall(self,maze,end,seed):
+        cells=[(x,z) for z in range(1,len(maze)-1) for x in range(1,len(maze[0])-1) if not maze[z][x]]
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.mall_floor)
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            glColor3f(.94,.96,.93)
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f(x+a,z+b)
+                glVertex3f(x+a,0,z+b)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            glColor3f(.78,.79,.75)
+            for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                glVertex3f(x+a,MALL_CEILING,z+b)
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                if not maze[z+dz][x+dx]:
+                    continue
+                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                for low,high,color in ((0,.12,(.35,.47,.45)),(.12,2.55,(.83,.84,.79)),(2.55,2.78,(.54,.73,.71)),(2.78,MALL_CEILING,(.82,.84,.80))):
+                    glColor3f(*(v*(.87 if dx else 1.) for v in color))
+                    for (px,pz),y in ((a,low),(b,low),(b,high),(a,high)):
+                        glVertex3f(px,y,pz)
+        glEnd()
+        # Shuttered or dark display windows behind pastel metal frames.
+        for x,z,dx,dz,index,shuttered in storefronts(maze,seed):
+            px,pz=x+dx*.49,z+dz*.49
+            def panel(y,width,height,color,depth=.025,shift=0.):
+                self.box((px-dx*depth-dz*shift,y,pz-dz*depth+dx*shift),
+                         (depth if dx else width,height,depth if dz else width),color)
+            panel(1.16,.90,2.30,(.24,.29,.29))
+            if shuttered:
+                panel(1.12,.79,2.16,(.48,.51,.50),.040)
+                for i in range(13):
+                    panel(.16+i*.16,.79,.018,(.27,.30,.30),.055)
+            else:
+                panel(1.15,.79,2.15,(.07,.14,.16),.040)
+                for shift in (-.28,0,.28):
+                    panel(1.15,.025,2.15,(.53,.60,.58),.055,shift)
+                panel(.42,.79,.036,(.46,.53,.52),.055)
+                panel(1.90,.79,.028,(.56,.65,.63),.055)
+            panel(2.47,.90,.26,MALL_PALETTES[index],.032)
+            panel(2.47,.55,.065,(.92,.92,.83),.050)
+        # Large ceiling light panels above the route; never obstruct the camera.
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            if (x+z)%3==0:
+                glColor3f(.97,1.,.98)
+                for a,b in ((-.42,-.24),(.42,-.24),(.42,.24),(-.42,.24)):
+                    glVertex3f(x+a,MALL_CEILING-.01,z+b)
+        glEnd()
+        x,z=end
+        glColor3f(.43,.68,.65)
+        glBegin(GL_QUADS)
+        for a,b in ((-.32,-.32),(.32,-.32),(.32,.32),(-.32,.32)):
+            glVertex3f(x+a,.006,z+b)
+        glEnd()
+        glColor3f(1,1,1)
 
     def draw_hotel(self,maze,end,seed):
         h,w=len(maze),len(maze[0])
@@ -569,7 +639,7 @@ class Renderer:
 
     def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name not in ('backrooms','poolrooms','hotel'):
+        if self.theme_name not in ('backrooms','poolrooms','hotel','mall'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
@@ -622,4 +692,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper,self.mall_floor])
