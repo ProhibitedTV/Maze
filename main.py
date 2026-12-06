@@ -7,6 +7,7 @@ from tour import Tour
 from landmarks import Passage
 from liminal import open_rooms
 from mall import carve_concourse
+from tower import generate_tower,TowerLayout
 import random
 from pathlib import Path
 import os
@@ -24,6 +25,10 @@ import sqlite3
 
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
+    if theme=='tower':
+        maze,start,end=generate_tower(width,height,seed)
+        path=explore_path(start,end,maze,seed=seed) if mode=='explore' else find_path(start,end,maze)
+        return maze,Tour(path,layout=TowerLayout(maze))
     maze,start,end = generate_maze(width,height,seed=seed)
     if theme=='mall':
         carve_concourse(maze,seed)
@@ -46,7 +51,7 @@ def main(argv=None):
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","mall","observatory","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","mall","tower","observatory","journey"),default="classic")
     parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
     parser.add_argument("--chat-votes",action="store_true",help="Read chapter votes from local Streamer.bot (Twitch, YouTube, Kick)")
     parser.add_argument("--chat-port",type=int,default=8080)
@@ -147,7 +152,7 @@ def main(argv=None):
                     archive=None
             print(f'MAZE OBS: http://127.0.0.1:{spectator.port}/',flush=True)
         renderer.set_maze(maze,tour.path[-1],seed,expedition.relics if expedition else None)
-        wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters else None
+        wanderer=plan_wanderer(tour.path,seed) if expedition and not args.no_encounters and not tour.layout else None
         witnessed=False
         encounter_captured=False
         passage=Passage()
@@ -219,7 +224,7 @@ def main(argv=None):
                         sound.change(journey.current)
                     print(f"MAZE PASSAGE: {journey.current} seed={seed}",flush=True)
             if sound:
-                sound.update(tour.index+tour.progress,passage.opacity,passage.phase=='walk',paused)
+                sound.update(tour.distance_traveled,passage.opacity,passage.phase=='walk',paused)
             if archive:
                 archive_elapsed+=dt
                 if archive_elapsed>=5 or expedition.serial!=archive_serial:
@@ -247,7 +252,8 @@ def main(argv=None):
                         state['highlights']=highlights.snapshot()
                     spectator.publish(state)
                     publish_elapsed=0.
-            camera.follow(tour.position,tour.yaw)
+            x,y,z=tour.world_position
+            camera.follow((x,z),tour.yaw,y)
             pose=wanderer.pose(tour) if wanderer and passage.phase=='walk' else None
             renderer.render(passage.opacity,encounter=pose,atmosphere=atmosphere.sample())
             if pose and pose[2]>=.6:

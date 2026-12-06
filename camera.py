@@ -12,10 +12,10 @@ class Camera:
         self.near_plane = 0.04
         self.far_plane = 120.0
 
-    def follow(self, position, yaw):
+    def follow(self, position, yaw, elevation=0.):
         x,z = position
-        self.position = [x,0.62,z]
-        self.look_at = [x+math.sin(yaw),0.62,z-math.cos(yaw)]
+        self.position = [x,elevation+0.62,z]
+        self.look_at = [x+math.sin(yaw),elevation+0.62,z-math.cos(yaw)]
 
     def get_projection_matrix(self):
         f = 1.0 / np.tan(np.radians(self.fov)/2)

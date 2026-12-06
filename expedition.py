@@ -52,6 +52,9 @@ class Expedition:
         self.theme=theme
         self.seed=seed
         self.relics=plan_relics(maze,tour.path[0],tour.path[-1],seed)
+        if tour.layout:
+            self.relics={p:k for p,k in self.relics.items() if tour.layout.floor(p)>=0}
+        self.floor=tour.layout.floor(tour.path[0]) if tour.layout else None
         self.found=set()
         self.visited=set()
         self.dead_ends=0
@@ -66,11 +69,16 @@ class Expedition:
     def observe(self,tour,dt):
         self.elapsed+=dt
         self.total_elapsed+=dt
-        distance=tour.index+tour.progress
+        distance=tour.distance_traveled
         self.total_distance+=max(0.,distance-self.distance)
         self.distance=distance
         for i in range(self.cursor+1,tour.index+1):
             p=tour.path[i]
+            if tour.layout:
+                floor=tour.layout.floor(p)
+                if floor!=self.floor:
+                    self.floor=floor
+                    self.event('Entered stairwell' if floor<0 else 'Reached floor '+str(floor+1),'world')
             if p not in self.visited:
                 self.visited.add(p)
                 degree=len(find_neighbors(self.maze,p))
@@ -98,12 +106,13 @@ class Expedition:
         x,z=tour.position
         cx,cz=round(x),round(z)
         radius=12
+        floor=tour.layout.floor((cx,cz)) if tour.layout else None
         cells=[[dx,dz] for dx in range(-radius,radius+1) for dz in range(-radius,radius+1)
-               if (cx+dx,cz+dz) in self.visited]
+               if (cx+dx,cz+dz) in self.visited and (not tour.layout or floor<0 or tour.layout.floor((cx+dx,cz+dz))==floor)]
         return {"schema":1,"chapter":self.chapter,"world":self.theme,
                 "seed":self.seed,"cleared":self.completed,"relics":self.total_relics,
                 "distance":round(self.total_distance,1),"seconds":round(self.total_elapsed,1),
                 "discovered":len(self.visited),"dead_ends":self.dead_ends,"junctions":self.junctions,
-                "phase":"paused" if paused else phase,"map":{"radius":radius,"cells":cells,
-                "position":[round(x-cx,3),round(z-cz,3)],"yaw":round(tour.yaw,4)},
+                "phase":"paused" if paused else phase,"floor":floor,"map":{"radius":radius,"cells":cells,
+                "position":[round(x-cx,3),round(z-cz,3)],"yaw":round(tour.map_yaw,4)},
                 "events":list(self.events),"archive":self.archive_summary}

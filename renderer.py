@@ -12,6 +12,7 @@ from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard
 from expedition import RELICS
 from atmosphere import NEUTRAL
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
+from tower import TowerLayout,HEADROOM,TREADS
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
 from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels,reflection_matrix,caustic_faces
@@ -26,6 +27,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
+    'tower': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.24,.29,.31), 'sky': 0.},
     'mall': {'floor': ((.65,.65,.59),(.65,.65,.59)), 'wall': (1.,1.,1.), 'fog': (.33,.38,.37), 'sky': 0.},
     'hotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.24,.17,.13), 'sky': 0.},
     'poolrooms': {'floor': ((.65,.80,.78),(.65,.80,.78)), 'wall': (1.,1.,1.), 'fog': (.22,.38,.40), 'sky': 0.},
@@ -138,6 +140,10 @@ class Renderer:
             self.build_pool_water(maze)
             self.build_caustics(maze)
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='tower':
+            self.draw_tower(maze,end,relics or {})
+            glEndList()
+            return
         if self.theme_name=='mall':
             self.draw_mall(maze,end,seed)
             self.draw_relics(relics or {})
@@ -213,6 +219,63 @@ class Renderer:
         self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_tower(self,maze,end,relics):
+        layout=TowerLayout(maze)
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for cell in layout.cells():
+            x,y,z=layout.world(cell)
+            ramp=layout.ramp(cell)
+            def height(zz):
+                return layout.height_at(zz) if ramp else y
+            # Flat floors and four horizontal treads per stair cell.
+            count=TREADS if ramp else 1
+            for i in range(count):
+                a=z-.5+i/count
+                b=z-.5+(i+1)/count
+                level=height((a+b)/2)
+                glColor3f(.45,.48,.49) if ramp else glColor3f(.58,.59,.56)
+                for xx,zz in ((x-.5,a),(x-.5,b),(x+.5,b),(x+.5,a)):
+                    glVertex3f(xx,level,zz)
+                if ramp:
+                    prev=height(a-.5/count)
+                    if level>prev:
+                        glColor3f(.31,.34,.36)
+                        for xx,yy in ((x-.5,prev),(x+.5,prev),(x+.5,level),(x-.5,level)):
+                            glVertex3f(xx,yy,a)
+            # Continuous sloping ceiling and walls preserve headroom.
+            glColor3f(.69,.71,.69)
+            for xx,zz in ((x-.5,z-.5),(x+.5,z-.5),(x+.5,z+.5),(x-.5,z+.5)):
+                glVertex3f(xx,height(zz)+HEADROOM,zz)
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                if (dx,dz) in layout.open_dirs(cell):
+                    continue
+                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                for (xx,zz),top in ((a,False),(b,False),(b,True),(a,True)):
+                    level=height(zz)
+                    glColor3f(.66,.69,.68) if top else glColor3f(.43,.47,.48)
+                    glVertex3f(xx,level+HEADROOM if top else level-.12,zz)
+        glEnd()
+        for cell in layout.cells():
+            x,y,z=layout.world(cell)
+            if layout.ramp(cell) or (cell[0]+cell[1])%4:
+                continue
+            self.box((x,y+HEADROOM-.045,z),(.58,.07,.30),(.92,.96,.91))
+        x,y,z=layout.world(end)
+        glColor3f(.63,.75,.36)
+        glBegin(GL_QUADS)
+        for a,b in ((-.32,-.32),(.32,-.32),(.32,.32),(-.32,.32)):
+            glVertex3f(x+a,y+.006,z+b)
+        glEnd()
+        for cell,kind in relics.items():
+            x,y,z=layout.world(cell)
+            glPushMatrix()
+            glTranslatef(x,y,z)
+            self.draw_relics({(0,0):kind})
+            glPopMatrix()
+        glColor3f(1,1,1)
 
     def draw_mall(self,maze,end,seed):
         cells=[(x,z) for z in range(1,len(maze)-1) for x in range(1,len(maze[0])-1) if not maze[z][x]]
@@ -835,7 +898,7 @@ class Renderer:
         if self.theme_name=='poolrooms' and self.pool_reflections:
             reflected=self.render_pool_reflection(atmosphere)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name not in ('backrooms','poolrooms','hotel','mall'):
+        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
