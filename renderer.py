@@ -12,7 +12,7 @@ from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard
 from expedition import RELICS
 from atmosphere import NEUTRAL
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
-from tower import TowerLayout,HEADROOM,TREADS
+from tower import TowerLayout,HEADROOM,TREADS,RISE
 from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
@@ -239,7 +239,7 @@ class Renderer:
                 a=z-.5+i/count
                 b=z-.5+(i+1)/count
                 level=height((a+b)/2)
-                glColor3f(.45,.48,.49) if ramp else glColor3f(.58,.59,.56)
+                glColor3f(.82,.85,.85) if ramp else glColor3f(.88,.89,.86)
                 for xx,zz in ((x-.5,a),(x-.5,b),(x+.5,b),(x+.5,a)):
                     glTexCoord2f(xx,zz)
                     glVertex3f(xx,level,zz)
@@ -270,7 +270,7 @@ class Renderer:
                 b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
                 for (xx,zz),top in ((a,False),(b,False),(b,True),(a,True)):
                     level=height(zz)
-                    glColor3f(.66,.69,.68) if top else glColor3f(.43,.47,.48)
+                    glColor3f(.87,.90,.89) if top else glColor3f(.63,.67,.68)
                     yy=level+HEADROOM if top else level-.12
                     glTexCoord2f(zz if dx else xx,yy)
                     glVertex3f(xx,yy,zz)
@@ -301,7 +301,7 @@ class Renderer:
         glBegin(GL_QUADS)
         for a,b,side in rail_spans(layout):
             for i,j,shade in ((0,1,.72),(1,2,1.),(2,3,.85),(3,0,.55)):
-                corners=((- .018,-.022),(.018,-.022),(.018,.022),(-.018,.022))
+                corners=((-.018,-.022),(.018,-.022),(.018,.022),(-.018,.022))
                 glColor3f(.47*shade,.53*shade,.54*shade)
                 for point,index in ((a,i),(b,i),(b,j),(a,j)):
                     ox,oy=corners[index]
@@ -319,7 +319,7 @@ class Renderer:
             for i in range(TREADS):
                 a=z-.5+i/TREADS
                 h=layout.height_at(a+.5/TREADS)
-                if h<=0 or h>=2.8:
+                if h<=0 or h>=RISE:
                     continue
                 glColor3f(.19,.22,.23)
                 for xx,zz in ((x-.47,a+.003),(x-.47,a+.041),(x+.47,a+.041),(x+.47,a+.003)):
