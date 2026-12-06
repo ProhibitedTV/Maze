@@ -45,6 +45,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_tower.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_contact.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_bloom.py
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_shafts.py
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/journey.log
