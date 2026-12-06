@@ -15,6 +15,7 @@ from spectator import Spectator
 from archive import Archive
 from astral import Journey,SECRET_WORLD
 from audience import WorldPoll
+from stream_chat import ChatBridge
 from encounters import plan_wanderer
 import sqlite3
 
@@ -42,6 +43,8 @@ def main(argv=None):
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
     parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","observatory","journey"),default="classic")
     parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
+    parser.add_argument("--chat-votes",action="store_true",help="Read chapter votes from local Streamer.bot (Twitch, YouTube, Kick)")
+    parser.add_argument("--chat-port",type=int,default=8080)
     parser.add_argument("--no-encounters",action="store_true",help="Disable mysterious sightings in broadcast mode")
     parser.add_argument("--encounter-capture",help="Capture an actual visible encounter during a finite rehearsal")
     parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
@@ -51,6 +54,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
+    if args.chat_votes and not args.audience_polls:
+        parser.error('--chat-votes requires --audience-polls')
+    if not 1<=args.chat_port<=65535:
+        parser.error('--chat-port must be 1–65535')
+    if args.chat_votes:
+        try:
+            import websocket
+        except ImportError:
+            parser.error('Install optional requirements-stream.txt for chat voting')
     if args.audience_polls and (not args.broadcast or args.theme!='journey'):
         parser.error('--audience-polls requires --broadcast --theme journey')
     if (args.archive or args.no_archive) and not args.broadcast:
@@ -75,7 +87,8 @@ def main(argv=None):
     spectator = None
     archive = None
     expedition = Expedition() if args.broadcast else None
-    poll=WorldPoll() if args.audience_polls else None
+    poll=WorldPoll(chat=args.chat_votes) if args.audience_polls else None
+    chat_bridge=None
     try:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION,3)
@@ -98,6 +111,9 @@ def main(argv=None):
                 poll.begin(journey.current,expedition.chapter)
                 print('MAZE POLL: '+', '.join(poll.options),flush=True)
             spectator=Spectator(args.overlay_port)
+            if args.chat_votes:
+                chat_bridge=ChatBridge(poll,args.chat_port,os.environ.get('MAZE_CHAT_PASSWORD'))
+                print('MAZE CHAT: local Streamer.bot adapter enabled',flush=True)
             if not args.no_archive and (args.archive is not None or not args.frames):
                 path=args.archive or Path(__file__).resolve().parent/'data'/'expedition.sqlite3'
                 try:
@@ -202,6 +218,8 @@ def main(argv=None):
                 if publish_elapsed>=.25:
                     state=expedition.snapshot(tour,passage.phase,paused)
                     state['poll']=poll.snapshot() if poll else None
+                    if state['poll'] and chat_bridge:
+                        state['poll']['connected']=chat_bridge.connected.is_set()
                     spectator.publish(state)
                     publish_elapsed=0.
             camera.follow(tour.position,tour.yaw)
@@ -233,6 +251,8 @@ def main(argv=None):
                 break
             pygame.display.flip()
     finally:
+        if chat_bridge:
+            chat_bridge.close()
         if archive:
             try:
                 archive.checkpoint(expedition)
