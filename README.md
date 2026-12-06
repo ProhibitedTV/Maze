@@ -99,3 +99,13 @@ Votes are accepted from Twitch.ChatMessage, YouTube.Message and Kick.ChatMessage
 This integration targets the documented Streamer.bot protocol; live account connections and platform-specific permissions must be validated locally. In particular Kick event delivery may be delayed by its platform. No platform SDK or payment functionality is included. OBS is responsible for stream encoding and distribution; use the platform's approved streaming setup. The default game remains offline without --chat-votes.
 
 References: [server configuration](https://docs.streamer.bot/api/websocket/guide/configuration), [authentication](https://docs.streamer.bot/api/websocket/guide/authentication), [subscriptions](https://docs.streamer.bot/api/websocket/requests), [Twitch](https://docs.streamer.bot/api/websocket/events/twitch/chat-message), [YouTube](https://docs.streamer.bot/api/websocket/events/youtube/message), [Kick](https://docs.streamer.bot/api/websocket/events/kick/chat-message).
+
+### Automatic OBS highlights
+
+Optional `--obs-highlights` requests a replay-buffer save after a rare Astral Fragment, Observatory unlock, or rendered Wanderer encounter. Configure OBS with an authenticated local WebSocket server (default port 4455), a game-only capture scene, and a replay buffer of at least 30 seconds. Start the buffer yourself. Set MAZE_OBS_PASSWORD privately in the launch environment, install requirements-stream.txt, and run:
+
+```cmd
+python main.py --theme journey --broadcast --audience-polls --chat-votes --obs-highlights
+```
+
+Chat voting is optional. Maze waits four seconds after the event to capture its aftermath, checks that the buffer is active, and sends SaveReplayBuffer using OBS WebSocket 5.x. It never starts or stops streaming, recording or replay buffering, changes scenes, uploads clips, or reads saved media paths. Only one pending highlight is allowed; saves are separated by at least 45 seconds. No retries after an uncertain response, and unavailable OBS does not stop exploration. A successful request is counted as accepted, not proof of a completed file write. The local state includes aggregate accepted/skipped counts and status, not paths or credentials. Finite render rehearsals cannot enable this feature. Stop the game to cancel unsent pending saves. Verify the OBS scene captures only intended game/audio content before enabling; review saved videos before publishing. See the [OBS WebSocket protocol](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md).
