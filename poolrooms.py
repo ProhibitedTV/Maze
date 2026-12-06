@@ -1,0 +1,37 @@
+"""Original tiled liminal pool architecture and seamless surface materials."""
+import numpy as np
+
+CEILING=2.35
+BASIN=-.16
+WATER=-.035
+
+
+def wet_cells(maze):
+    # Only open chamber interiors are submerged; one-cell corridors stay dry.
+    h,w=len(maze),len(maze[0])
+    return frozenset((x,z) for z in range(1,h-1) for x in range(1,w-1)
+                     if not maze[z][x] and sum(not maze[z+dz][x+dx]
+                     for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)))>=3)
+
+
+def tile_pixels(size=128):
+    y,x=np.indices((size,size))
+    rng=np.random.default_rng(9507)
+    # Four ceramic tiles per repeat, with recessed grout and beveled edges.
+    step=size//4
+    edge=np.minimum.reduce((x%step,y%step,step-1-x%step,step-1-y%step))
+    grain=rng.normal(0,.8,(size,size))
+    base=np.array([211,224,220])[None,None,:]+grain[:,:,None]
+    base=np.where((edge<2)[:,:,None],np.array([116,145,145]),base)
+    base=np.where((edge==2)[:,:,None],base*.91,base)
+    return np.clip(base,0,255).astype(np.uint8)
+
+
+def water_pixels(size=128):
+    y,x=np.indices((size,size))
+    u=x/size*2*np.pi
+    v=y/size*2*np.pi
+    veins=np.exp(-((np.sin(3*u+2*v+.85*np.sin(2*v)))/.23)**2)
+    veins2=np.exp(-((np.cos(2*u-3*v+.75*np.cos(u)))/.29)**2)
+    a=(veins+veins2)*.5
+    return np.clip(np.array([49,119,126])[None,None,:]+a[:,:,None]*np.array([75,95,91]),0,255).astype(np.uint8)
