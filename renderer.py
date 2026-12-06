@@ -13,6 +13,7 @@ from expedition import RELICS
 from atmosphere import NEUTRAL
 from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
+from material_relief import relief_pixels
 from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from transit_train import train_positions,CAR_LENGTH,CAR_WIDTH,TRACK_CENTER
@@ -72,7 +73,7 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True,mall_reflections=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True,mall_reflections=True,material_relief=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
@@ -100,19 +101,21 @@ class Renderer:
         glClearColor(0.12,0.15,0.21,1)
         self.wall_texture = load_texture(ROOT/"textures/bricks.png")
         self.skybox_texture = load_texture(ROOT/"textures/skybox.png",False)
-        self.wallpaper_texture=texture_from_pixels(wallpaper_pixels())
-        self.carpet_texture=texture_from_pixels(carpet_pixels())
+        def material(pixels,kind):
+            return texture_from_pixels(relief_pixels(pixels,kind) if material_relief else pixels)
+        self.wallpaper_texture=material(wallpaper_pixels(),'wallpaper')
+        self.carpet_texture=material(carpet_pixels(),'carpet')
         self.moss_texture=texture_from_pixels(stone_pixels())
         self.garden_texture=texture_from_pixels(ground_pixels())
         self.astral_sky=texture_from_pixels(sky_pixels())
         self.marble_texture=texture_from_pixels(marble_pixels())
-        self.mall_floor=texture_from_pixels(terrazzo_pixels())
+        self.mall_floor=material(terrazzo_pixels(),'terrazzo')
         self.transit_sign=texture_from_pixels(sign_pixels())
-        self.concrete=texture_from_pixels(concrete_pixels())
-        self.tread_texture=texture_from_pixels(tread_pixels())
-        self.hotel_carpet=texture_from_pixels(hotel_carpet_pixels())
-        self.hotel_wallpaper=texture_from_pixels(hotel_wallpaper_pixels())
-        self.pool_tile=texture_from_pixels(tile_pixels())
+        self.concrete=material(concrete_pixels(),'concrete')
+        self.tread_texture=material(tread_pixels(),'tread')
+        self.hotel_carpet=material(hotel_carpet_pixels(),'carpet')
+        self.hotel_wallpaper=material(hotel_wallpaper_pixels(),'wallpaper')
+        self.pool_tile=material(tile_pixels(),'ceramic')
         self.pool_water=texture_from_pixels(water_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
         # Six complete cube faces; winding isn't used because culling is off.
