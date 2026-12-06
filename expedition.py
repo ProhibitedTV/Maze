@@ -26,7 +26,8 @@ def plan_relics(maze,start,end,seed):
 
 
 class Expedition:
-    def __init__(self):
+    def __init__(self,on_event=None):
+        self.on_event=on_event
         self.chapter=0
         self.completed=0
         self.total_relics=0
@@ -42,6 +43,8 @@ class Expedition:
         self.serial+=1
         self.events.append({"id":self.serial,"text":message,"kind":kind})
         self.events=self.events[-6:]
+        if self.on_event:
+            self.on_event(kind)
 
     def begin(self,maze,tour,theme,seed):
         self.chapter+=1
