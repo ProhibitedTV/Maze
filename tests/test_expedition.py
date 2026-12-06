@@ -61,3 +61,32 @@ class ExpeditionTests(unittest.TestCase):
                     urlopen(request,timeout=2)
         finally:
             s.close()
+
+    def test_feed_freshness_and_recovery(self):
+        now=[10.]
+        s=Spectator(0,clock=lambda:now[0])
+        try:
+            url=f"http://127.0.0.1:{s.port}/state"
+            def stale():
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(url,timeout=2)
+                self.assertEqual(error.exception.code,503)
+                self.assertEqual(json.load(error.exception),{"schema":1,"status":"unavailable"})
+                self.assertEqual(error.exception.headers["Cache-Control"],"no-store")
+            stale()
+            s.publish({"schema":1,"phase":"paused","world":"tower"})
+            now[0]=14.99
+            with urlopen(url,timeout=2) as response:
+                self.assertEqual(json.load(response)["phase"],"paused")
+            now[0]=15.
+            stale()
+            s.publish({"schema":1,"phase":"paused","world":"tower"})
+            with urlopen(url,timeout=2) as response:
+                self.assertEqual(json.load(response)["world"],"tower")
+            now[0]=19.
+            s.publish({"schema":1,"phase":"walk","world":"tower"})
+            now[0]=23.
+            with urlopen(url,timeout=2) as response:
+                self.assertEqual(json.load(response)["phase"],"walk")
+        finally:
+            s.close()
