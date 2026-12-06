@@ -12,7 +12,29 @@
 #mission{font-size:17px;line-height:1.4;margin:0 0 8px;color:#f3cd78}
 #head{width:415px;min-width:0}#poll{width:275px}.choice{font-size:17px}#events{max-width:560px}
 #mapbox[hidden],#events[hidden]{display:none}
+
+/* Keep a failed or not-yet-ready feed intentional, even over a black game source. */
+#standby{position:fixed;inset:0;z-index:10;display:grid;place-items:center;text-align:center;
+ background:radial-gradient(ellipse at 50% 48%,#1d383a 0%,#111b22 42%,#070d12 82%);overflow:hidden}
+#standby[hidden]{display:none}
+#standby svg{position:absolute;inset:0;width:100%;height:100%;opacity:.42}
+.standby-card{position:relative;max-width:650px;padding:30px 44px;background:#0c171be8;
+ border:1px solid #5f8c84;border-radius:12px;box-shadow:0 14px 80px #0009}
+#standby small{font-size:14px}.standby-card h2{margin:12px 0 6px;color:#f3cd78;font-size:42px;letter-spacing:.035em}
+.standby-card p{margin:10px 0 0;color:#d9e5dc;line-height:1.45;font-size:21px}
 </style></head><body>
+<section id="standby" aria-labelledby="standby-title">
+<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<g fill="none" stroke="#74a79b" stroke-width="2">
+<path d="M0 0l520 295h240L1280 0M0 720l520-295h240l520 295M520 295v130m240-130v130"/>
+<path d="M150 85v550m145-468v386m100-329v272m490-272v272m100-329v386m145-468v550"/>
+<path d="M375 720l200-295m330 295L705 425M248 579h784m-647-77h510m-420-51h330"/>
+</g><path d="M608 295h64" stroke="#f3cd78" stroke-width="3"/>
+</svg>
+<div class="standby-card"><small>THE ENDLESS LABYRINTH</small><h2 id="standby-title">Expedition on standby</h2>
+<p id="standby-detail">Waiting for the explorer to check in.</p></div>
+</section>
+
 <div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><p id="mission">An autonomous explorer searches for relics and the exit.</p><div id="stats"></div><div id="status">Waiting for local game feed</div><div id="highlight" hidden></div></div>
 <div id="mapbox" class="panel" hidden><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
 <div id="poll" class="panel" hidden><small>CHOOSE THE NEXT WORLD</small><div id="choices"></div><div id="pollstatus"></div></div>
@@ -48,8 +70,12 @@ function draw(s){
  if(a){el('collection').textContent=a.cleared+' cleared · '+a.unique_relics+' unique relics / '+a.collection.rare+' rare';
  const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
+ hadFeed=true;el('standby').hidden=true;
 }
+let hadFeed=false;
 function showWaiting(){
+ el('standby').hidden=false;
+ el('standby-detail').textContent=hadFeed?'The explorer signal dropped. Retrying now.':'Waiting for the explorer to check in.';
  el('world').textContent='Expedition feed unavailable';
  el('stats').textContent='';
  el('status').textContent='Waiting for the explorer to reconnect.';
