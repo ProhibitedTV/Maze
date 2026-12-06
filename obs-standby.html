@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Endless Labyrinth · Standby</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f0ebdf;font:18px system-ui,sans-serif;background:#070d12}
+small{color:#9eb9a7;letter-spacing:.16em}
+#standby{position:fixed;inset:0;z-index:10;display:grid;place-items:center;text-align:center;
+ background:radial-gradient(ellipse at 50% 48%,#1d383a 0%,#111b22 42%,#070d12 82%);overflow:hidden}
+#standby[hidden]{display:none}
+#standby svg{position:absolute;inset:0;width:100%;height:100%;opacity:.42}
+.standby-card{position:relative;max-width:650px;padding:30px 44px;background:#0c171be8;
+ border:1px solid #5f8c84;border-radius:12px;box-shadow:0 14px 80px #0009}
+#standby small{font-size:14px}.standby-card h2{margin:12px 0 6px;color:#f3cd78;font-size:42px;letter-spacing:.035em}
+.standby-card p{margin:10px 0 0;color:#d9e5dc;line-height:1.45;font-size:21px}
+</style></head><body>
+<section id="standby" aria-labelledby="standby-title">
+<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<g fill="none" stroke="#74a79b" stroke-width="2">
+<path d="M0 0l520 295h240L1280 0M0 720l520-295h240l520 295M520 295v130m240-130v130"/>
+<path d="M150 85v550m145-468v386m100-329v272m490-272v272m100-329v386m145-468v550"/>
+<path d="M375 720l200-295m330 295L705 425M248 579h784m-647-77h510m-420-51h330"/>
+</g><path d="M608 295h64" stroke="#f3cd78" stroke-width="3"/>
+</svg>
+<div class="standby-card"><small>THE ENDLESS LABYRINTH</small><h2 id="standby-title">The next expedition is loading</h2>
+<p id="standby-detail">Find relics. Reach the exit. Help choose the next world.</p></div>
+</section>
+</body></html>
