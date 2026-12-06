@@ -6,6 +6,7 @@ from pathfinding import find_path, explore_path
 from tour import Tour
 from landmarks import Passage
 from liminal import open_rooms
+from mall import carve_concourse
 import random
 from pathlib import Path
 import os
@@ -24,7 +25,9 @@ import sqlite3
 
 def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
     maze,start,end = generate_maze(width,height,seed=seed)
-    if theme in ('backrooms','poolrooms',SECRET_WORLD):
+    if theme=='mall':
+        carve_concourse(maze,seed)
+    elif theme in ('backrooms','poolrooms',SECRET_WORLD):
         open_rooms(maze,seed)
     path = explore_path(start,end,maze,seed=seed) if mode == 'explore' else find_path(start,end,maze)
     return maze,Tour(path)
@@ -43,7 +46,7 @@ def main(argv=None):
     parser.add_argument("--volume",type=float,default=.7)
     parser.add_argument("--audio-dir",type=Path,default=Path(os.environ.get("MAZE_AUDIO_DIR",str(Path(__file__).resolve().parent/"audio-local"))))
     parser.add_argument("--mode",choices=("explore","direct"),default="explore")
-    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","observatory","journey"),default="classic")
+    parser.add_argument("--theme",choices=("classic","twilight","sanctuary","backrooms","overgrowth","poolrooms","hotel","mall","observatory","journey"),default="classic")
     parser.add_argument("--audience-polls",action="store_true",help="Show world choices; operator records winner with 1/2/3 (0 clears)")
     parser.add_argument("--chat-votes",action="store_true",help="Read chapter votes from local Streamer.bot (Twitch, YouTube, Kick)")
     parser.add_argument("--chat-port",type=int,default=8080)
