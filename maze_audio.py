@@ -30,6 +30,7 @@ CUES = {
     "poolrooms_bed": (24,24,2,True,"Quiet vacant tiled indoor pool, gentle water lapping, distant drops and spacious reverberation, seamless ambience, no voices or music"),
     "hotel_bed": (24,24,2,True,"Empty old hotel corridor late at night, quiet distant ventilation and building room tone, soft carpet muffled acoustics, seamless ambience, no speech or music"),
     "mall_bed": (24,24,2,True,"Vacant 1990s shopping mall after closing, distant air conditioning and quiet spacious reverberation, no voices music alarms or crowd, seamless room tone"),
+    "tower_bed": (24,24,2,True,"Empty concrete stairwell and service corridors, soft distant air movement, subtle hollow reverberation, seamless quiet ambience, no speech or music"),
 }
 
 def digest(path):
