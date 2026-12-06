@@ -14,7 +14,7 @@ from atmosphere import NEUTRAL
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
 from hotel import CEILING as HOTEL_CEILING, door_plan, carpet_pixels as hotel_carpet_pixels, wallpaper_pixels as hotel_wallpaper_pixels
-from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels,reflection_matrix
+from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels,reflection_matrix,caustic_faces
 from astral import sky_pixels,marble_pixels,monuments,armillary_rings
 
 ROOT = Path(__file__).resolve().parent
@@ -61,10 +61,13 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
+        self.pool_caustics=pool_caustics
+        self.caustic_program=0
+        self.caustic_failed=False
         self.reflection_fbo=self.reflection_color=self.reflection_depth=self.water_program=0
         self.reflection_size=(max(1,width//2),max(1,height//2))
         self.reflection_failed=False
@@ -102,6 +105,7 @@ class Renderer:
         glBindBuffer(GL_ARRAY_BUFFER,0)
         self.display_list = glGenLists(1)
         self.water_list=glGenLists(1)
+        self.caustic_list=glGenLists(1)
         self.lamp_pools=()
 
     def sky(self,atmosphere=NEUTRAL):
@@ -132,6 +136,7 @@ class Renderer:
         height,width=len(maze),len(maze[0])
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
+            self.build_caustics(maze)
         glNewList(self.display_list,GL_COMPILE)
         if self.theme_name=='mall':
             self.draw_mall(maze,end,seed)
@@ -393,6 +398,44 @@ class Renderer:
                 glVertex3f(x+dx,WATER,z+dz)
         glEnd()
         glEndList()
+
+    def build_caustics(self,maze):
+        glNewList(self.caustic_list,GL_COMPILE)
+        glBegin(GL_QUADS)
+        for face in caustic_faces(maze):
+            for vertex in face:
+                glVertex3f(*vertex)
+        glEnd()
+        glEndList()
+
+    def draw_caustics(self,atmosphere):
+        if self.caustic_failed:
+            return
+        if not self.caustic_program:
+            try:
+                self.caustic_program=create_shader_program(ROOT/"shaders/caustic.vert",ROOT/"shaders/caustic.frag")
+                self.caustic_uniforms={n:glGetUniformLocation(self.caustic_program,n) for n in
+                    ("waterLevel","phase","fogDensity")}
+            except Exception:
+                self.caustic_failed=True
+                print("MAZE WATER: caustic shader unavailable",flush=True)
+                return
+        glUseProgram(self.caustic_program)
+        u=self.caustic_uniforms
+        glUniform1f(u["waterLevel"],WATER)
+        glUniform1f(u["phase"],atmosphere.water_offset)
+        glUniform1f(u["fogDensity"],atmosphere.fog_density)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_ONE,GL_ONE)
+        glDepthMask(GL_FALSE)
+        glDepthFunc(GL_EQUAL)
+        try:
+            glCallList(self.caustic_list)
+        finally:
+            glDepthFunc(GL_LESS)
+            glDepthMask(GL_TRUE)
+            glDisable(GL_BLEND)
+            glUseProgram(0)
 
     def release_reflection(self):
         if self.water_program:
@@ -805,6 +848,8 @@ class Renderer:
             glEnable(GL_FOG)
         glCallList(self.display_list)
         if self.theme_name=='poolrooms':
+            if self.pool_caustics:
+                self.draw_caustics(atmosphere)
             if reflected:
                 self.draw_reflective_water(atmosphere)
             else:
@@ -846,6 +891,9 @@ class Renderer:
 
     def close(self):
         self.release_reflection()
+        if self.caustic_program:
+            glDeleteProgram(self.caustic_program)
+        glDeleteLists(self.caustic_list,1)
         glDeleteLists(self.display_list,1)
         glDeleteLists(self.water_list,1)
         glDeleteBuffers(1,[self.vbo])
