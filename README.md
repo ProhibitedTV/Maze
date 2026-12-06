@@ -67,7 +67,7 @@ Use `--theme tower` for two independently seeded labyrinth floors connected by a
 
 ### Underground transit
 
-`--theme transit` opens a deserted underground station with a continuous three-cell-wide platform, a recessed scenic track bed beyond the sealed navigation boundary, steel rails and sleepers, tactile edge markings, tiled service corridors, fictional LINE 07 station signs and overhead strip lights. Track scenery is not a navigable route; all original maze cells remain accessible. No real railway branding, moving trains or platform announcements are included. Transit enters Journey rotation and audience voting, and adds the Last Train archive milestone. A new optional ambience cue is specified but not generated.
+`--theme transit` opens a deserted underground station with a continuous three-cell-wide platform, a recessed scenic track bed beyond the sealed navigation boundary, steel rails and sleepers, tactile edge markings, tiled service corridors, fictional LINE 07 station signs and overhead strip lights. Track scenery is not a navigable route; all original maze cells remain accessible. A seeded scenic train passes through the recessed track bed: up to three reusable cars with windows, closed doors, metal body panels, wheel assemblies and marker lights. The train is clipped at station ends, never enters the navigable grid and does not stop for passengers. Motion uses simulation time, pauses with the explorer, and repeats every 120 seconds; `--no-transit-trains` disables it. No real branding or platform announcements are included. Transit enters Journey rotation and audience voting, and adds the Last Train archive milestone. A new optional ambience cue is specified but not generated.
 
 ### Architectural detail
 
