@@ -21,7 +21,7 @@ function draw(s){
  if(!s.map)return;
  el('world').textContent=(s.world==='observatory'?'ASTRAL OBSERVATORY / SECRET':s.world.toUpperCase())+' / '+String(s.chapter).padStart(3,'0');
  el('stats').textContent='Cleared '+s.cleared+'  ·  Relics '+s.relics+'  ·  Distance '+s.distance.toFixed(1)+' m';
- el('status').textContent=s.phase.toUpperCase()+'  ·  '+s.discovered+' cells explored  ·  '+s.dead_ends+' dead ends';
+ el('status').textContent=s.phase.toUpperCase()+(Number.isInteger(s.floor)?'  ·  '+(s.floor<0?'STAIRWELL':'FLOOR '+(s.floor+1)+' / 2'):'')+'  ·  '+s.discovered+' cells explored  ·  '+s.dead_ends+' dead ends';
  ctx.clearRect(0,0,250,250);ctx.fillStyle='#151e20';ctx.fillRect(0,0,250,250);
  const unit=250/(s.map.radius*2+1), center=125;
  ctx.fillStyle='#658578';for(const [x,z] of s.map.cells)ctx.fillRect(center+(x-.5)*unit,center+(z-.5)*unit,unit-1,unit-1);
