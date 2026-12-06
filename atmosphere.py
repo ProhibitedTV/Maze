@@ -10,6 +10,7 @@ PROFILES = {
     "sanctuary": ((.052,.074),(.88,1.08),.065,60.),
     "backrooms": ((.054,.079),(1.,1.),.10,40.),
     "overgrowth": ((.038,.086),(.78,1.10),.025,120.),
+    "poolrooms": ((.042,.073),(1.,1.),.035,80.),
     "observatory": ((.042,.077),(.74,1.04),.025,120.),
 }
 
@@ -19,6 +20,7 @@ class AtmosphereFrame:
     fog_density: float = .065
     sky_multiplier: float = 1.
     dim: float = 0.
+    water_offset: float = 0.
 
 
 NEUTRAL = AtmosphereFrame()
@@ -27,6 +29,7 @@ NEUTRAL = AtmosphereFrame()
 class Atmosphere:
     def __init__(self,theme,seed,enabled=True):
         self.profile=PROFILES.get(theme) if enabled else None
+        self.water=theme=="poolrooms" and enabled
         self.elapsed=0.
         rng=random.Random(seed ^ 0x41544d4f)
         self.phase=rng.random()*math.tau
@@ -47,4 +50,4 @@ class Atmosphere:
         secondary=.5+.5*math.sin(2*angle+self.secondary)
         density=fog[0]+(fog[1]-fog[0])*wave
         brightness=sky[0]+(sky[1]-sky[0])*(1-wave)
-        return AtmosphereFrame(density,brightness,dim*secondary**2)
+        return AtmosphereFrame(density,brightness,dim*secondary**2,(self.elapsed/30.)%1. if self.water else 0.)
