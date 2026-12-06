@@ -41,6 +41,8 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_lamps.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_pool_reflection.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_pool_caustics.py
+          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme tower --size 9 --broadcast --fixed-step --frames 120 --capture artifacts/tower.png
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_tower.py
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
           grep -F 'MAZE PASSAGE: twilight' artifacts/journey.log
@@ -57,7 +59,7 @@ jobs:
           WANDERER_SEED=$(python -c 'from main import restart_maze; from encounters import plan_wanderer; print(next(s for s in range(10000) for m,t in [restart_maze(21,21,s,"direct",theme="backrooms")] for w in [plan_wanderer(t.path,s)] if w and w.start<=5))')
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed "$WANDERER_SEED" --theme backrooms --mode direct --broadcast --fixed-step --frames 480 --encounter-capture artifacts/wanderer.png | tee artifacts/wanderer.log
           grep -F 'MAZE ENCOUNTER: silent wanderer presented' artifacts/wanderer.log
-          python -c "import pygame; from pathlib import Path; pygame.init(); paths=[Path('artifacts')/name for name in ('maze.png','twilight.png','sanctuary.png','backrooms.png','overgrowth.png','observatory.png','poolrooms.png','hotel.png','mall.png','wanderer.png')]; surfaces=[pygame.image.load(str(p)) for p in paths]; assert all(s.get_size()==(1280,720) and pygame.surfarray.array3d(s).std()>8 for s in surfaces), 'blank capture'"
+          python -c "import pygame; from pathlib import Path; pygame.init(); paths=[Path('artifacts')/name for name in ('maze.png','twilight.png','sanctuary.png','backrooms.png','overgrowth.png','observatory.png','poolrooms.png','hotel.png','mall.png','tower.png','wanderer.png')]; surfaces=[pygame.image.load(str(p)) for p in paths]; assert all(s.get_size()==(1280,720) and pygame.surfarray.array3d(s).std()>8 for s in surfaces), 'blank capture'"
       - uses: actions/upload-artifact@v4
         with:
           name: maze-native-capture
