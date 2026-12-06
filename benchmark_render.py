@@ -49,7 +49,7 @@ def benchmark(args):
                 camera.aspect_ratio=width/height
                 full=quality=="full"
                 renderer=Renderer(camera,width,height,theme=theme,pool_reflections=full,
-                                  pool_caustics=full,contact_shadows=full,bloom=full,light_shafts=full,mall_reflections=full)
+                                  pool_caustics=full,contact_shadows=full,bloom=full,light_shafts=full,mall_reflections=full,material_relief=full,environment_detail=full)
                 try:
                     maze,tour=restart_maze(args.size,args.size,args.seed,mode="explore",theme=theme)
                     atmosphere=Atmosphere(theme,args.seed,True)
