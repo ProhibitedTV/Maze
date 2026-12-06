@@ -65,6 +65,7 @@ jobs:
           grep -F 'MAZE ENCOUNTER: silent wanderer presented' artifacts/wanderer.log
           python -c "import pygame; from pathlib import Path; pygame.init(); paths=[Path('artifacts')/name for name in ('maze.png','twilight.png','sanctuary.png','backrooms.png','overgrowth.png','observatory.png','poolrooms.png','hotel.png','mall.png','tower.png','wanderer.png')]; surfaces=[pygame.image.load(str(p)) for p in paths]; assert all(s.get_size()==(1280,720) and pygame.surfarray.array3d(s).std()>8 for s in surfaces), 'blank capture'"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: maze-native-capture
           path: |
