@@ -36,6 +36,7 @@ class HotelTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"hotel"),"hotel")
         self.assertEqual(j.advance(True,False),"mall")
+        self.assertEqual(j.advance(True,False),"tower")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()
         p.begin("poolrooms",1)
