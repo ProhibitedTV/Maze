@@ -39,6 +39,7 @@ class TransitTests(unittest.TestCase):
         self.assertGreater(a.std(),20)
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"transit"),"transit")
+        self.assertEqual(j.advance(True,False),"grandhotel")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("tower",1)
         self.assertIn("transit",p.options)
