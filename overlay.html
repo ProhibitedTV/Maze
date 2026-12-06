@@ -26,7 +26,11 @@ function draw(s){
  ctx.fillStyle='#658578';for(const [x,z] of s.map.cells)ctx.fillRect(center+(x-.5)*unit,center+(z-.5)*unit,unit-1,unit-1);
  const [x,z]=s.map.position;ctx.save();ctx.translate(center+x*unit,center+z*unit);ctx.rotate(s.map.yaw);ctx.fillStyle='#f5d37c';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();
  const p=s.poll;el('poll').hidden=!p;
- if(p){el('choices').replaceChildren(...p.options.map((w,i)=>{const d=document.createElement('div');d.className='choice'+(w===p.selected?' selected':'');d.textContent=(i+1)+' · '+w.toUpperCase();return d;}));el('pollstatus').textContent=p.selected?'Selected by operator · after clear':'Awaiting audience result from operator';}
+ if(p){
+ el('choices').replaceChildren(...p.options.map((w,i)=>{const d=document.createElement('div');d.className='choice'+(w===p.selected?' selected':'');d.textContent=(i+1)+' · '+w.toUpperCase()+(p.votes?' · '+p.votes[i]:'');return d;}));
+ const instruction=p.source==='chat'?(p.connected?'CHAT: !maze '+p.chapter+' 1, 2 or 3':'CHAT OFFLINE · recorded votes retained'):'Awaiting audience result from operator';
+ el('pollstatus').textContent=p.selected?'Operator choice · '+p.selected.toUpperCase()+' · after clear':instruction;
+ }
  const a=s.archive;el('archive').hidden=!a;
  if(a){el('collection').textContent=a.cleared+' cleared · '+a.unique_relics+' unique relics / '+a.collection.rare+' rare';
  const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
