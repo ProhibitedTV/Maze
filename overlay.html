@@ -49,6 +49,6 @@ function draw(s){
  }
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
-async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';el('community').hidden=true;}finally{setTimeout(poll,500);}}
+async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';}finally{setTimeout(poll,500);}}
 poll();
 </script></body></html>
