@@ -13,6 +13,7 @@ from expedition import RELICS
 from atmosphere import NEUTRAL
 from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
+from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from transit import CEILING as TRANSIT_CEILING,TRACK_FLOOR,TRACK_BACK,PLATFORM_EDGE,RAIL_Z,track_opening,station_signs,sign_pixels
 from tower import TowerLayout,HEADROOM,TREADS,RISE
@@ -68,7 +69,7 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
@@ -77,6 +78,8 @@ class Renderer:
         self.contact=ContactShadows(width,height)
         self.bloom_enabled=bloom
         self.bloom=InteriorBloom(width,height)
+        self.shafts_enabled=light_shafts
+        self.shafts=LightShafts(width,height)
         self.caustic_program=0
         self.caustic_failed=False
         self.reflection_fbo=self.reflection_color=self.reflection_depth=self.water_program=0
@@ -148,6 +151,7 @@ class Renderer:
     def set_maze(self,maze,end,seed=None,relics=None):
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
+        self.shafts.set_maze(maze,self.theme_name,seed)
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
             self.build_caustics(maze)
@@ -1092,6 +1096,8 @@ class Renderer:
                 self.draw_pool_water(atmosphere.water_offset)
         if self.theme_name=='backrooms' and atmosphere.lamp_time is not None:
             self.draw_failing_lamps(atmosphere.lamp_time)
+        if self.shafts_enabled:
+            self.shafts.draw(self.camera,self.theme_name,atmosphere,self.lamp_pools)
         if encounter:
             self.draw_encounter(encounter)
         glDisable(GL_FOG)
@@ -1128,6 +1134,7 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        self.shafts.close()
         self.bloom.close()
         self.contact.close()
         self.release_reflection()
