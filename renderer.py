@@ -14,6 +14,7 @@ from atmosphere import NEUTRAL
 from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
+from transit import CEILING as TRANSIT_CEILING,TRACK_FLOOR,TRACK_BACK,PLATFORM_EDGE,RAIL_Z,track_opening,station_signs,sign_pixels
 from tower import TowerLayout,HEADROOM,TREADS,RISE
 from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
 from mall import CEILING as MALL_CEILING, PALETTES as MALL_PALETTES, storefronts, terrazzo_pixels
@@ -30,6 +31,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
+    'transit': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.17,.23,.25), 'sky': 0.},
     'tower': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.24,.29,.31), 'sky': 0.},
     'mall': {'floor': ((.65,.65,.59),(.65,.65,.59)), 'wall': (1.,1.,1.), 'fog': (.33,.38,.37), 'sky': 0.},
     'hotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.24,.17,.13), 'sky': 0.},
@@ -93,6 +95,7 @@ class Renderer:
         self.astral_sky=texture_from_pixels(sky_pixels())
         self.marble_texture=texture_from_pixels(marble_pixels())
         self.mall_floor=texture_from_pixels(terrazzo_pixels())
+        self.transit_sign=texture_from_pixels(sign_pixels())
         self.concrete=texture_from_pixels(concrete_pixels())
         self.tread_texture=texture_from_pixels(tread_pixels())
         self.hotel_carpet=texture_from_pixels(hotel_carpet_pixels())
@@ -149,6 +152,11 @@ class Renderer:
             self.build_pool_water(maze)
             self.build_caustics(maze)
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='transit':
+            self.draw_transit(maze,end)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='tower':
             self.draw_tower(maze,end,relics or {})
             glEndList()
@@ -228,6 +236,91 @@ class Renderer:
         self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    def draw_transit(self,maze,end):
+        h,w=len(maze),len(maze[0])
+        cells=[(x,z) for z in range(1,h-1) for x in range(1,w-1) if not maze[z][x]]
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.mall_floor)
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            glColor3f(.83,.87,.85)
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f(x+a,z+b)
+                glVertex3f(x+a,0,z+b)
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.pool_tile)
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                if not maze[z+dz][x+dx] or track_opening(x,z,dx,dz):
+                    continue
+                a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                for low,high,c in ((0,.13,(.36,.44,.45)),(.13,1.55,(.77,.83,.81)),(1.55,1.76,(.32,.56,.59)),(1.76,TRANSIT_CEILING,(.72,.79,.78))):
+                    glColor3f(*(v*(.84 if dx else 1.) for v in c))
+                    for (px,pz),y,u in ((a,low,0),(b,low,1),(b,high,1),(a,high,0)):
+                        glTexCoord2f(u,y)
+                        glVertex3f(px,y,pz)
+        # Track-side tiled retaining wall; exterior scenic space is sealed.
+        for x in range(1,w-1):
+            for low,high,c in ((TRACK_FLOOR,.1,(.26,.33,.34)),(.1,1.55,(.62,.70,.71)),(1.55,1.76,(.27,.51,.56)),(1.76,TRANSIT_CEILING,(.56,.64,.66))):
+                glColor3f(*c)
+                for a,y,u in ((-.5,low,0),(.5,low,1),(.5,high,1),(-.5,high,0)):
+                    glTexCoord2f(u,y)
+                    glVertex3f(x+a,y,TRACK_BACK)
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.concrete)
+        glBegin(GL_QUADS)
+        for x,z in cells:
+            glColor3f(.65,.71,.70)
+            for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                glTexCoord2f(x+a,z+b)
+                glVertex3f(x+a,TRANSIT_CEILING,z+b)
+        for x in range(1,w-1):
+            for y,c in ((TRACK_FLOOR,(.32,.37,.38)),(TRANSIT_CEILING,(.58,.64,.65))):
+                glColor3f(*c)
+                for a,z in ((-.5,TRACK_BACK),(.5,TRACK_BACK),(.5,PLATFORM_EDGE),(-.5,PLATFORM_EDGE)):
+                    glTexCoord2f(x+a,z)
+                    glVertex3f(x+a,y,z)
+        for x in (.5,w-1.5):
+            glColor3f(.32,.37,.39)
+            for z,y in ((TRACK_BACK,TRACK_FLOOR),(PLATFORM_EDGE,TRACK_FLOOR),(PLATFORM_EDGE,TRANSIT_CEILING),(TRACK_BACK,TRANSIT_CEILING)):
+                glTexCoord2f(z,y)
+                glVertex3f(x,y,z)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        length=w-2
+        center=(w-1)/2
+        # Raised platform lip, tactile warning strip, sleepers and steel rails.
+        self.box((center,TRACK_FLOOR/2,PLATFORM_EDGE-.018),(length,-TRACK_FLOOR,.036),(.32,.37,.37))
+        self.box((center,.008,PLATFORM_EDGE+.11),(length,.016,.19),(.87,.69,.19))
+        for x in range(1,w-1):
+            for a in (-.25,.25):
+                self.box((x+a,TRACK_FLOOR+.045,-.8),(.13,.09,1.85),(.26,.24,.20))
+            for a in (-.35,-.1,.15,.40):
+                self.box((x+a,.019,PLATFORM_EDGE+.11),(.045,.008,.10),(.65,.50,.15))
+        for z in RAIL_Z:
+            self.box((center,TRACK_FLOOR+.14,z),(length,.12,.075),(.34,.36,.36))
+            self.box((center,TRACK_FLOOR+.21,z),(length,.035,.095),(.77,.81,.80))
+        # Recessed overhead strip lights.
+        for x,z in cells:
+            if (x+2*z)%4==0:
+                self.box((x,TRANSIT_CEILING-.055,z),(.72,.08,.23),(.45,.53,.53))
+                self.box((x,TRANSIT_CEILING-.10,z),(.63,.016,.17),(.95,.98,.91))
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.transit_sign)
+        glColor3f(1,1,1)
+        glBegin(GL_QUADS)
+        for x in station_signs(w):
+            for dx,y,u,v in ((-.62,1.91,0,0),(.62,1.91,1,0),(.62,2.22,1,1),(-.62,2.22,0,1)):
+                glTexCoord2f(u,v)
+                glVertex3f(x+dx,y,TRACK_BACK+.012)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        x,z=end
+        self.box((x,.004,z),(.64,.008,.64),(.32,.66,.59))
+        glColor3f(1,1,1)
 
     def draw_tower(self,maze,end,relics):
         layout=TowerLayout(maze)
@@ -976,7 +1069,7 @@ class Renderer:
         if self.theme_name=='poolrooms' and self.pool_reflections:
             reflected=self.render_pool_reflection(atmosphere)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower'):
+        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
@@ -1046,4 +1139,4 @@ class Renderer:
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper,self.mall_floor,self.concrete,self.tread_texture])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water,self.hotel_carpet,self.hotel_wallpaper,self.mall_floor,self.concrete,self.tread_texture,self.transit_sign])

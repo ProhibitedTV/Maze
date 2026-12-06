@@ -71,6 +71,7 @@ class TowerTests(unittest.TestCase):
     def test_rotation(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"tower"),"tower")
+        self.assertEqual(j.advance(True,False),"transit")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()
         p.begin("mall",1)
