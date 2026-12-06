@@ -1,0 +1,50 @@
+"""Deterministic, low-frequency atmosphere independent of geometry and movement."""
+from dataclasses import dataclass
+import math
+import random
+
+
+# (fog density range, sky multiplier range, ambient dim maximum, period seconds)
+PROFILES = {
+    "twilight": ((.046,.084),(.76,1.08),.025,80.),
+    "sanctuary": ((.052,.074),(.88,1.08),.065,60.),
+    "backrooms": ((.054,.079),(1.,1.),.10,40.),
+    "overgrowth": ((.038,.086),(.78,1.10),.025,120.),
+    "observatory": ((.042,.077),(.74,1.04),.025,120.),
+}
+
+
+@dataclass(frozen=True)
+class AtmosphereFrame:
+    fog_density: float = .065
+    sky_multiplier: float = 1.
+    dim: float = 0.
+
+
+NEUTRAL = AtmosphereFrame()
+
+
+class Atmosphere:
+    def __init__(self,theme,seed,enabled=True):
+        self.profile=PROFILES.get(theme) if enabled else None
+        self.elapsed=0.
+        rng=random.Random(seed ^ 0x41544d4f)
+        self.phase=rng.random()*math.tau
+        self.secondary=rng.random()*math.tau
+
+    def advance(self,dt):
+        if not math.isfinite(dt) or dt<0:
+            raise ValueError("invalid atmosphere timestep")
+        # All periods divide 240; wrap to avoid precision loss in long broadcasts.
+        self.elapsed=(self.elapsed+dt)%240.
+
+    def sample(self):
+        if self.profile is None:
+            return NEUTRAL
+        fog,sky,dim,period=self.profile
+        angle=math.tau*self.elapsed/period
+        wave=.5+.5*math.sin(angle+self.phase)
+        secondary=.5+.5*math.sin(2*angle+self.secondary)
+        density=fog[0]+(fog[1]-fog[0])*wave
+        brightness=sky[0]+(sky[1]-sky[0])*(1-wave)
+        return AtmosphereFrame(density,brightness,dim*secondary**2)
