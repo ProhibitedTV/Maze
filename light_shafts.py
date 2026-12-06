@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from OpenGL.GL import *
 from shaders import create_shader_program
-from shaft_layout import PROFILES,fixture_cells,nearby_beams
+from shaft_layout import PROFILES,fixture_cells,nearby_beams,viewer_weight
 
 ROOT=Path(__file__).resolve().parent
 
@@ -54,12 +54,12 @@ class LightShafts:
     def draw(self,camera,theme,atmosphere,lamp_pools):
         if theme not in PROFILES:
             return False
-        cells=nearby_beams(self.fixtures,camera.position)
+        cells=tuple(p for p in nearby_beams(self.fixtures,camera.position) if viewer_weight(p,camera.position)>0)
         if not cells or not self.initialize():
             return False
         height,tint,strength=PROFILES[theme]
         dim={lamp.cell:lamp.dim(atmosphere.lamp_time) for lamp,_ in lamp_pools} if theme=="backrooms" and atmosphere.lamp_time is not None else {}
-        lamps=np.array([(x,height,z,strength*(1-.82*dim.get((x,z),0.))) for x,z in cells],dtype=np.float32)
+        lamps=np.array([(x,height,z,strength*viewer_weight((x,z),camera.position)*(1-.82*dim.get((x,z),0.))) for x,z in cells],dtype=np.float32)
         view=camera.get_view_matrix()
         proj=camera.get_projection_matrix()
         glActiveTexture(GL_TEXTURE0)
