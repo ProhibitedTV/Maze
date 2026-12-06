@@ -23,7 +23,8 @@ class AudienceTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(False,False,"overgrowth"),"twilight")
         self.assertEqual(j.advance(True,False,"overgrowth"),"overgrowth")
-        self.assertEqual(j.advance(True,False,SECRET_WORLD),"classic")
+        self.assertEqual(j.advance(True,False,SECRET_WORLD),"poolrooms")
+        self.assertEqual(j.advance(True,False),"classic")
         self.assertEqual(Journey("classic",True).advance(True,False,"overgrowth"),"classic")
 
     def test_secret_detour_preserves_selected_return(self):
