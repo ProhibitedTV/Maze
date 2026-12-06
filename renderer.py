@@ -12,6 +12,7 @@ from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard
 from expedition import RELICS
 from atmosphere import NEUTRAL
 from contact_shadows import ContactShadows,INTERIORS
+from interior_bloom import InteriorBloom
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from tower import TowerLayout,HEADROOM,TREADS,RISE
 from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
@@ -65,13 +66,15 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
         self.pool_caustics=pool_caustics
         self.contact_enabled=contact_shadows
         self.contact=ContactShadows(width,height)
+        self.bloom_enabled=bloom
+        self.bloom=InteriorBloom(width,height)
         self.caustic_program=0
         self.caustic_failed=False
         self.reflection_fbo=self.reflection_color=self.reflection_depth=self.water_program=0
@@ -999,6 +1002,8 @@ class Renderer:
         if encounter:
             self.draw_encounter(encounter)
         glDisable(GL_FOG)
+        if self.bloom_enabled:
+            self.bloom.draw(self.theme_name)
         # Compose the slow ambient dip and passage fade in one screen quad.
         alpha=1-(1-fade)*(1-atmosphere.dim)
         if alpha>0:
@@ -1030,6 +1035,7 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        self.bloom.close()
         self.contact.close()
         self.release_reflection()
         if self.caustic_program:
