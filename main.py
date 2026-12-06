@@ -63,6 +63,7 @@ def main(argv=None):
     parser.add_argument("--no-encounters",action="store_true",help="Disable mysterious sightings in broadcast mode")
     parser.add_argument("--encounter-capture",help="Capture an actual visible encounter during a finite rehearsal")
     parser.add_argument("--no-secret-worlds",action="store_true",help="Disable rare portal detours in broadcast Journey")
+    parser.add_argument("--no-transit-trains",action="store_true",help="Disable scenic moving trains")
     parser.add_argument("--no-light-shafts",action="store_true",help="Disable localized atmospheric light scattering")
     parser.add_argument("--no-bloom",action="store_true",help="Disable subtle highlight bloom")
     parser.add_argument("--no-contact-shadows",action="store_true",help="Disable interior screen-space contact occlusion")
@@ -132,7 +133,7 @@ def main(argv=None):
         width,height = screen.get_size()
         camera.aspect_ratio = width/height
         journey=Journey(args.theme,args.broadcast,not args.no_secret_worlds)
-        renderer = Renderer(camera,width,height,theme=journey.current,pool_reflections=not args.no_pool_reflections,pool_caustics=not args.no_pool_caustics,contact_shadows=not args.no_contact_shadows,bloom=not args.no_bloom,light_shafts=not args.no_light_shafts)
+        renderer = Renderer(camera,width,height,theme=journey.current,pool_reflections=not args.no_pool_reflections,pool_caustics=not args.no_pool_caustics,contact_shadows=not args.no_contact_shadows,bloom=not args.no_bloom,light_shafts=not args.no_light_shafts,transit_trains=not args.no_transit_trains)
         seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
         dynamic=args.broadcast if args.dynamic_atmosphere is None else args.dynamic_atmosphere
         atmosphere=Atmosphere(journey.current,seed,dynamic)

@@ -67,7 +67,7 @@ Use `--theme tower` for two independently seeded labyrinth floors connected by a
 
 ### Underground transit
 
-`--theme transit` opens a deserted underground station with a continuous three-cell-wide platform, a recessed scenic track bed beyond the sealed navigation boundary, steel rails and sleepers, tactile edge markings, tiled service corridors, fictional LINE 07 station signs and overhead strip lights. Track scenery is not a navigable route; all original maze cells remain accessible. No real railway branding, moving trains or platform announcements are included. Transit enters Journey rotation and audience voting, and adds the Last Train archive milestone. A new optional ambience cue is specified but not generated.
+`--theme transit` opens a deserted underground station with a continuous three-cell-wide platform, a recessed scenic track bed beyond the sealed navigation boundary, steel rails and sleepers, tactile edge markings, tiled service corridors, fictional LINE 07 station signs and overhead strip lights. Track scenery is not a navigable route; all original maze cells remain accessible. A seeded scenic train passes through the recessed track bed: up to three reusable cars with windows, closed doors, metal body panels, wheel assemblies and marker lights. The train is clipped at station ends, never enters the navigable grid and does not stop for passengers. Motion uses simulation time, pauses with the explorer, and repeats every 120 seconds; `--no-transit-trains` disables it. No real branding or platform announcements are included. Transit enters Journey rotation and audience voting, and adds the Last Train archive milestone. A new optional ambience cue is specified but not generated.
 
 ### Architectural detail
 
@@ -159,6 +159,10 @@ The session-local board tracks real clears (3), relic discoveries (5) and distan
 ### Viewer onboarding and standby
 
 The OBS overlay explains the expedition, shows current floor and cooperative progress, highlights a uniquely leading connected chat vote, and presents a brief world-entry card on a real chapter change. Ties and disconnected voting do not show a leader. On feed loss the overlay shows a full-frame standby screen and hides stale data; a fresh connection restores live panels without replaying an old chapter announcement. The standalone `obs-standby.html` may also be used as an OBS local browser source before starting the game. No streaming settings are modified automatically.
+
+### Local rendering performance benchmark
+
+Run `python benchmark_render.py --theme all --quality compare --width 1920 --height 1080 --json artifacts/render-benchmark.json` on the target GPU when no live capture or other GPU-heavy job is running. It compares the same deterministic camera route at the same simulation times, with optional postprocessing and water optics disabled versus full quality. Reports median, p95, p99 and worst render-completion times, samples exceeding the 16.67 ms rendering budget, geometry build time, driver and shader fallbacks. Timings include CPU submission and GPU completion, not presentation, vsync, OBS, audio or full application overhead. They are not a live-stream FPS guarantee. The benchmark uses no broadcast, archive, network or audio services. The JSON stays local unless explicitly shared. CI performs only a small functional smoke, never a hardware-performance gate.
 
 ### Impossible doorway sightings
 

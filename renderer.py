@@ -15,6 +15,7 @@ from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
+from transit_train import train_positions,CAR_LENGTH,CAR_WIDTH,TRACK_CENTER
 from transit import CEILING as TRANSIT_CEILING,TRACK_FLOOR,TRACK_BACK,PLATFORM_EDGE,RAIL_Z,track_opening,station_signs,sign_pixels
 from tower import TowerLayout,HEADROOM,TREADS,RISE
 from architectural_materials import concrete_pixels,tread_pixels,wall_faces,rail_spans
@@ -69,7 +70,7 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True):
         self.camera = camera
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
@@ -79,6 +80,9 @@ class Renderer:
         self.bloom_enabled=bloom
         self.bloom=InteriorBloom(width,height)
         self.shafts_enabled=light_shafts
+        self.transit_trains=transit_trains
+        self.train_width=0
+        self.train_seed=0
         self.shafts=LightShafts(width,height)
         self.caustic_program=0
         self.caustic_failed=False
@@ -122,6 +126,7 @@ class Renderer:
         glBindBuffer(GL_ARRAY_BUFFER,0)
         self.display_list = glGenLists(1)
         self.water_list=glGenLists(1)
+        self.train_list=glGenLists(1)
         self.caustic_list=glGenLists(1)
         self.lamp_pools=()
 
@@ -152,6 +157,10 @@ class Renderer:
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
         self.shafts.set_maze(maze,self.theme_name,seed)
+        if self.theme_name=='transit':
+            self.train_width=width
+            self.train_seed=seed
+            self.build_transit_car()
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
             self.build_caustics(maze)
@@ -240,6 +249,61 @@ class Renderer:
         self.draw_relics(relics or {})
         glColor3f(1,1,1)
         glEndList()
+
+    def build_transit_car(self):
+        # One reusable car display list, independently translated along the rails.
+        glNewList(self.train_list,GL_COMPILE)
+        glDisable(GL_TEXTURE_2D)
+        half=CAR_WIDTH/2
+        self.box((0,.97,0),(CAR_LENGTH,1.98,CAR_WIDTH),(.60,.66,.67))
+        self.box((0,2.02,0),(CAR_LENGTH-.12,.17,CAR_WIDTH-.16),(.36,.42,.43))
+        self.box((0,.13,0),(CAR_LENGTH-.18,.30,CAR_WIDTH-.08),(.22,.28,.29))
+        self.box((0,.72,0),(CAR_LENGTH+.008,.13,CAR_WIDTH+.008),(.20,.48,.49))
+        for side in (-1,1):
+            z=side*(half+.012)
+            for x in (-1.18,1.18):
+                self.box((x,1.30,z),(.84,.61,.035),(.15,.23,.25))
+                self.box((x,1.30,z+side*.024),(.72,.47,.025),(.30,.44,.46))
+                self.box((x,1.09,z+side*.040),(.65,.028,.012),(.78,.83,.73))
+                self.box((x,1.30,z+side*.038),(.036,.47,.018),(.21,.30,.31))
+            for x in (-.31,.31):
+                self.box((x,1.02,z),(.59,1.72,.042),(.38,.47,.48))
+                self.box((x,1.38,z+side*.024),(.38,.48,.024),(.19,.31,.34))
+                self.box((x+(.20 if x<0 else -.20),.98,z+side*.04),(.045,.14,.025),(.80,.80,.68))
+            for x in (-1.22,1.22):
+                # Dark wheel and polished hub beneath the undercarriage.
+                self.box((x,-.11,side*.50),(.40,.27,.17),(.16,.18,.18))
+                self.box((x,-.11,side*.60),(.19,.19,.035),(.49,.53,.52))
+        for end in (-1,1):
+            x=end*(CAR_LENGTH/2+.012)
+            self.box((x,1.34,0),(.035,.68,1.10),(.14,.24,.26))
+            for z in (-.51,.51):
+                self.box((x+end*.022,.54,z),(.026,.12,.14),(.95,.80,.48))
+            self.box((x+end*.023,1.87,0),(.026,.12,.40),(.55,.77,.69))
+        glColor3f(1,1,1)
+        glEndList()
+
+    def draw_transit_train(self,elapsed):
+        if elapsed is None:
+            return
+        positions=train_positions(self.train_width,self.train_seed,elapsed)
+        if not positions:
+            return
+        # The opaque end walls conceal arrival/departure. World-space clipping
+        # prevents any part of the moving mesh extending into other cells.
+        glClipPlane(GL_CLIP_PLANE0,(1.,0.,0.,-.5))
+        glClipPlane(GL_CLIP_PLANE1,(-1.,0.,0.,self.train_width-1.5))
+        glEnable(GL_CLIP_PLANE0)
+        glEnable(GL_CLIP_PLANE1)
+        try:
+            for x in positions:
+                glPushMatrix()
+                glTranslatef(x,0.,TRACK_CENTER)
+                glCallList(self.train_list)
+                glPopMatrix()
+        finally:
+            glDisable(GL_CLIP_PLANE0)
+            glDisable(GL_CLIP_PLANE1)
 
     def draw_transit(self,maze,end):
         h,w=len(maze),len(maze[0])
@@ -1116,6 +1180,8 @@ class Renderer:
             glFogf(GL_FOG_DENSITY,atmosphere.fog_density)
             glEnable(GL_FOG)
         glCallList(self.display_list)
+        if self.theme_name=='transit' and self.transit_trains:
+            self.draw_transit_train(atmosphere.transit_time)
         if self.contact_enabled and self.theme_name in INTERIORS:
             self.contact.draw(self.camera)
         if self.theme_name=='poolrooms':
@@ -1177,6 +1243,7 @@ class Renderer:
         glDeleteLists(self.caustic_list,1)
         glDeleteLists(self.display_list,1)
         glDeleteLists(self.water_list,1)
+        glDeleteLists(self.train_list,1)
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
