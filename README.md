@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -64,6 +64,10 @@ Use `--theme mall` for an original deserted shopping complex with a seeded three
 ### Multi-level stairwell (Tower)
 
 Use `--theme tower` for two independently seeded labyrinth floors connected by a real stair flight with horizontal treads and risers. The second floor sits 2.8 m above the first and is offset 6 m in depth to meet the stair landing (normal-size footprints overlap; the smallest test grids do not). Camera elevation changes continuously, and route distance includes the incline. Both floors must be traversed to clear the chapter. The archive retains its existing coordinate schema using a sealed navigation atlas; the overlay identifies the active floor or stairwell and displays the atlas as a schematic rather than a literal architectural plan. Existing single-level worlds, seed layouts and archive entries are unchanged. The Tower is included in Journey and voting; Upper Landing marks its completion. Wanderer sightings are disabled in this destination until physical multi-level sightline validation exists. The first implementation has two floors, one staircase, no elevators, and no dynamic physics.
+
+### Underground transit
+
+`--theme transit` opens a deserted underground station with a continuous three-cell-wide platform, a recessed scenic track bed beyond the sealed navigation boundary, steel rails and sleepers, tactile edge markings, tiled service corridors, fictional LINE 07 station signs and overhead strip lights. Track scenery is not a navigable route; all original maze cells remain accessible. No real railway branding, moving trains or platform announcements are included. Transit enters Journey rotation and audience voting, and adds the Last Train archive milestone. A new optional ambience cue is specified but not generated.
 
 ### Architectural detail
 

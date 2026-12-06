@@ -38,6 +38,7 @@ class PoolroomsTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False),"hotel")
         self.assertEqual(j.advance(True,False),"mall")
         self.assertEqual(j.advance(True,False),"tower")
+        self.assertEqual(j.advance(True,False),"transit")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()
         p.begin("overgrowth",1)

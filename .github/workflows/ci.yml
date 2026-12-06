@@ -47,6 +47,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_contact.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_bloom.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_shafts.py
+          xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_transit.py
           xvfb-run -a -s "-screen 0 1280x720x24" python benchmark_render.py --theme poolrooms --size 9 --width 640 --height 360 --warmup 2 --frames 5 --json artifacts/render-benchmark.json
           python -c "import json; a=json.load(open('artifacts/render-benchmark.json')); assert len(a['results'])==2 and all(r['samples']==5 and not r['fallback'] for r in a['results'])"
           set -o pipefail
