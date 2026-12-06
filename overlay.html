@@ -8,12 +8,14 @@
 #stats{font-variant-numeric:tabular-nums;line-height:1.6;color:#d9e5dc}#mapbox{position:absolute;right:30px;top:30px;padding:12px}canvas{display:block;margin-top:10px;width:225px;height:225px}
  #archive{position:absolute;right:30px;bottom:32px;min-width:260px}#archive[hidden]{display:none}#collection{font-size:15px;line-height:1.7}#goal{font-size:14px;color:#e0ca8d}#events{position:absolute;bottom:32px;left:30px;max-width:640px;min-width:310px}.event{padding:5px 0;color:#dbe3dc}.rare{color:#d6abff}.encounter{color:#8fd7d3;font-style:italic}.uncommon{color:#85e4d0}.complete{color:#f3cd78}#status{color:#b8c9bd;font-size:14px}
 #poll{position:absolute;right:30px;top:325px;width:250px}#poll[hidden]{display:none}.choice{font-size:15px;padding:5px 0}.selected{color:#f3cd78;font-weight:700}#pollstatus{font-size:12px;color:#b8c9bd;margin-top:7px}
+
+#community{margin-top:9px;padding-top:8px;border-top:1px solid #6f8175;font-size:14px}#community[hidden]{display:none}.goalrow{display:flex;align-items:center;gap:8px;margin:4px 0}.goalrow span{min-width:170px}.goalrow progress{width:84px;accent-color:#d0bc81}.goalrow strong{font-size:12px;font-variant-numeric:tabular-nums}
 </style></head><body>
 <div id="head" class="panel"><small>THE ENDLESS LABYRINTH / EXPEDITION</small><h1 id="world">Awaiting expedition</h1><div id="stats"></div><div id="status">Waiting for local game feed</div></div>
 <div id="mapbox" class="panel"><small>EXPLORED TERRITORY</small><canvas id="map" width="250" height="250"></canvas></div>
 <div id="poll" class="panel" hidden><small>CHOOSE THE NEXT WORLD</small><div id="choices"></div><div id="pollstatus"></div></div>
 <div id="archive" class="panel" hidden><small>LIFETIME ARCHIVE</small><div id="collection"></div><div id="goal"></div></div>
-<div id="events" class="panel"><small>FIELD JOURNAL</small><div id="journal"></div></div>
+<div id="events" class="panel"><small>FIELD JOURNAL</small><div id="journal"></div><div id="community" hidden></div></div>
 <script>
 const el=id=>document.getElementById(id), ctx=el('map').getContext('2d');
 function draw(s){
@@ -34,8 +36,19 @@ function draw(s){
  const a=s.archive;el('archive').hidden=!a;
  if(a){el('collection').textContent=a.cleared+' cleared · '+a.unique_relics+' unique relics / '+a.collection.rare+' rare';
  const g=a.milestones.find(m=>!m.unlocked);el('goal').textContent=g?'NEXT: '+g.name+' '+g.progress+' / '+g.target:'All archive milestones unlocked';}
+ const c=s.community, board=el('community');board.hidden=!c;
+ if(c){
+ const heading=document.createElement('small');heading.textContent='COMMUNITY EXPEDITION '+c.round+' · '+c.completed+' COMPLETED';
+ board.replaceChildren(heading,...c.goals.map(g=>{
+ const row=document.createElement('div');row.className='goalrow';
+ const label=document.createElement('span');label.textContent=g.name;
+ const bar=document.createElement('progress');bar.max=g.target;bar.value=g.progress;bar.setAttribute('aria-label',g.name);
+ const count=document.createElement('strong');count.textContent=g.progress+' / '+g.target;
+ row.append(label,bar,count);return row;
+ }));
+ }
  el('journal').replaceChildren(...s.events.slice(-3).reverse().map(e=>{const d=document.createElement('div');d.className='event '+e.kind;d.textContent=e.text;return d;}));
 }
-async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';}finally{setTimeout(poll,500);}}
+async function poll(){try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{el('status').textContent='LOCAL FEED UNAVAILABLE';el('community').hidden=true;}finally{setTimeout(poll,500);}}
 poll();
 </script></body></html>
