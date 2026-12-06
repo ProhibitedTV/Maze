@@ -121,7 +121,7 @@ class Renderer:
         glNewList(self.display_list,GL_COMPILE)
         if self.theme_name=='poolrooms':
             self.draw_poolrooms(maze,end)
-            self.draw_relics(relics or {})
+            self.draw_relics(relics or {},wet_cells(maze))
             glEndList()
             return
         if self.theme_name=='backrooms':
@@ -301,23 +301,24 @@ class Renderer:
             glEnd()
 
     @staticmethod
-    def draw_relics(relics):
+    def draw_relics(relics,wet=()):
         # Inlaid compass-like floor glyphs: no obstruction, no animated distraction.
         glDisable(GL_TEXTURE_2D)
         for (x,z),kind in relics.items():
+            level=BASIN if (x,z) in wet else 0.
             color=RELICS[kind][2]
             glColor3f(*color)
             glBegin(GL_QUAD_STRIP)
             for i in range(33):
                 angle=math.tau*i/32
                 for radius in (.20,.23):
-                    glVertex3f(x+radius*math.cos(angle),.015,z+radius*math.sin(angle))
+                    glVertex3f(x+radius*math.cos(angle),level+.015,z+radius*math.sin(angle))
             glEnd()
             glBegin(GL_TRIANGLES)
             for i in range(4+kind*2):
                 angle=math.tau*i/(4+kind*2)
                 for radius,theta in ((.17,angle),(.04,angle-.35),(.04,angle+.35)):
-                    glVertex3f(x+radius*math.cos(theta),.017,z+radius*math.sin(theta))
+                    glVertex3f(x+radius*math.cos(theta),level+.017,z+radius*math.sin(theta))
             glEnd()
         glColor3f(1,1,1)
 
