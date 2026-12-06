@@ -11,6 +11,7 @@ import math
 from overgrowth import plan_vines,vine_mesh,stone_pixels,ground_pixels,courtyard_trees
 from expedition import RELICS
 from atmosphere import NEUTRAL
+from poolrooms import CEILING,BASIN,WATER,wet_cells,tile_pixels,water_pixels
 from astral import sky_pixels,marble_pixels,monuments,armillary_rings
 
 ROOT = Path(__file__).resolve().parent
@@ -22,6 +23,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
+    'poolrooms': {'floor': ((.65,.80,.78),(.65,.80,.78)), 'wall': (1.,1.,1.), 'fog': (.22,.38,.40), 'sky': 0.},
     'observatory': {'floor': ((.45,.50,.64),(.61,.65,.76)), 'wall': (.70,.77,.93), 'fog': (.07,.10,.18), 'sky': 1.},
 }
 
@@ -68,6 +70,8 @@ class Renderer:
         self.garden_texture=texture_from_pixels(ground_pixels())
         self.astral_sky=texture_from_pixels(sky_pixels())
         self.marble_texture=texture_from_pixels(marble_pixels())
+        self.pool_tile=texture_from_pixels(tile_pixels())
+        self.pool_water=texture_from_pixels(water_pixels())
         self.program = create_shader_program(ROOT/"shaders/skybox.vert",ROOT/"shaders/skybox.frag")
         # Six complete cube faces; winding isn't used because culling is off.
         corners = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
@@ -84,6 +88,7 @@ class Renderer:
         glBindVertexArray(0)
         glBindBuffer(GL_ARRAY_BUFFER,0)
         self.display_list = glGenLists(1)
+        self.water_list=glGenLists(1)
 
     def sky(self,atmosphere=NEUTRAL):
         glUseProgram(self.program)
@@ -111,7 +116,14 @@ class Renderer:
     def set_maze(self,maze,end,seed=None,relics=None):
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
+        if self.theme_name=='poolrooms':
+            self.build_pool_water(maze)
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='poolrooms':
+            self.draw_poolrooms(maze,end)
+            self.draw_relics(relics or {},wet_cells(maze))
+            glEndList()
+            return
         if self.theme_name=='backrooms':
             self.draw_offices(maze,end,seed)
             self.draw_relics(relics or {})
@@ -173,6 +185,88 @@ class Renderer:
         glColor3f(1,1,1)
         glEndList()
 
+    def draw_poolrooms(self,maze,end):
+        wet=wet_cells(maze)
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.pool_tile)
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,wall in enumerate(row):
+                if wall:
+                    continue
+                floor=BASIN if (x,z) in wet else 0.
+                glColor3f(*((.66,.83,.82) if floor<0 else (.87,.93,.91)))
+                for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glTexCoord2f(x+dx,z+dz)
+                    glVertex3f(x+dx,floor,z+dz)
+                glColor3f(.89,.94,.93)
+                for dx,dz in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                    glTexCoord2f(dx+.5,dz+.5)
+                    glVertex3f(x+dx,CEILING,z+dz)
+                for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                    n=(x+dx,z+dz)
+                    wall=maze[n[1]][n[0]]
+                    if not wall and not ((x,z) in wet and n not in wet):
+                        continue
+                    top=CEILING if wall else 0.
+                    a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+                    b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+                    for (px,pz),y,u in ((a,floor,0),(b,floor,1),(b,top,1),(a,top,0)):
+                        shade=.82 if dx else .94
+                        glColor3f(shade,shade,shade)
+                        glTexCoord2f(u,y)
+                        glVertex3f(px,y,pz)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        # Broad recessed luminous ceiling panels, not physical light sources.
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,wall in enumerate(row):
+                if not wall and (x+2*z)%5==3:
+                    glColor3f(.98,1.,.98)
+                    for dx,dz in ((-.36,-.32),(.36,-.32),(.36,.32),(-.36,.32)):
+                        glVertex3f(x+dx,CEILING-.008,z+dz)
+        glEnd()
+        x,z=end
+        glColor3f(.38,.68,.66)
+        glBegin(GL_QUADS)
+        for dx,dz in ((-.30,-.30),(.30,-.30),(.30,.30),(-.30,.30)):
+            glVertex3f(x+dx,.005,z+dz)
+        glEnd()
+        glColor3f(1,1,1)
+
+    def build_pool_water(self,maze):
+        glNewList(self.water_list,GL_COMPILE)
+        glBegin(GL_QUADS)
+        for x,z in sorted(wet_cells(maze)):
+            for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f((x+dx)*.75,(z+dz)*.75)
+                glVertex3f(x+dx,WATER,z+dz)
+        glEnd()
+        glEndList()
+
+    def draw_pool_water(self,offset):
+        # One batched translucent surface; texture motion uses the simulation clock.
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.pool_water)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_FALSE)
+        glMatrixMode(GL_TEXTURE)
+        glPushMatrix()
+        glLoadIdentity()
+        glTranslatef(offset,-offset,0.)
+        glMatrixMode(GL_MODELVIEW)
+        glColor4f(.9,1.,1.,.53)
+        glCallList(self.water_list)
+        glMatrixMode(GL_TEXTURE)
+        glPopMatrix()
+        glMatrixMode(GL_MODELVIEW)
+        glDepthMask(GL_TRUE)
+        glDisable(GL_BLEND)
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(1,1,1,1)
+
     def draw_observatory(self,maze,end,seed):
         # Capped marble walls, brass pedestals and open celestial instruments.
         glEnable(GL_TEXTURE_2D)
@@ -207,23 +301,24 @@ class Renderer:
             glEnd()
 
     @staticmethod
-    def draw_relics(relics):
+    def draw_relics(relics,wet=()):
         # Inlaid compass-like floor glyphs: no obstruction, no animated distraction.
         glDisable(GL_TEXTURE_2D)
         for (x,z),kind in relics.items():
+            level=BASIN if (x,z) in wet else 0.
             color=RELICS[kind][2]
             glColor3f(*color)
             glBegin(GL_QUAD_STRIP)
             for i in range(33):
                 angle=math.tau*i/32
                 for radius in (.20,.23):
-                    glVertex3f(x+radius*math.cos(angle),.015,z+radius*math.sin(angle))
+                    glVertex3f(x+radius*math.cos(angle),level+.015,z+radius*math.sin(angle))
             glEnd()
             glBegin(GL_TRIANGLES)
             for i in range(4+kind*2):
                 angle=math.tau*i/(4+kind*2)
                 for radius,theta in ((.17,angle),(.04,angle-.35),(.04,angle+.35)):
-                    glVertex3f(x+radius*math.cos(theta),.017,z+radius*math.sin(theta))
+                    glVertex3f(x+radius*math.cos(theta),level+.017,z+radius*math.sin(theta))
             glEnd()
         glColor3f(1,1,1)
 
@@ -403,7 +498,7 @@ class Renderer:
 
     def render(self,fade=0.0,encounter=None,atmosphere=NEUTRAL):
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name!='backrooms':
+        if self.theme_name not in ('backrooms','poolrooms'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
@@ -415,6 +510,8 @@ class Renderer:
             glFogf(GL_FOG_DENSITY,atmosphere.fog_density)
             glEnable(GL_FOG)
         glCallList(self.display_list)
+        if self.theme_name=='poolrooms':
+            self.draw_pool_water(atmosphere.water_offset)
         if encounter:
             self.draw_encounter(encounter)
         glDisable(GL_FOG)
@@ -450,7 +547,8 @@ class Renderer:
 
     def close(self):
         glDeleteLists(self.display_list,1)
+        glDeleteLists(self.water_list,1)
         glDeleteBuffers(1,[self.vbo])
         glDeleteVertexArrays(1,[self.vao])
         glDeleteProgram(self.program)
-        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture])
+        glDeleteTextures([self.wall_texture,self.skybox_texture,self.wallpaper_texture,self.carpet_texture,self.moss_texture,self.garden_texture,self.astral_sky,self.marble_texture,self.pool_tile,self.pool_water])

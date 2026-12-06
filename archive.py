@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
-from astral import NORMAL_WORLDS,SECRET_WORLD
+from astral import NORMAL_WORLDS,ORIGINAL_WORLDS,SECRET_WORLD
 
 WORLDS=NORMAL_WORLDS+(SECRET_WORLD,)
 KINDS=("common","uncommon","rare")
@@ -77,8 +77,9 @@ class Archive:
             ("First passage",cleared,1),
             ("Relic hunter",unique,10),
             ("Astral witness",collection["rare"],1),
-            ("World traveler",sum(worlds[w]>0 for w in NORMAL_WORLDS),len(NORMAL_WORLDS)),
+            ("World traveler",sum(worlds[w]>0 for w in ORIGINAL_WORLDS),len(ORIGINAL_WORLDS)),
             ("Beyond the stars",worlds[SECRET_WORLD],1),
+            ("Still waters",worlds["poolrooms"],1),
             ("Long way home",distance,1000),
         ]
         return {"sessions":runs,"chapters":chapters,"cleared":cleared,"relic_visits":relics,
