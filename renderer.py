@@ -14,6 +14,8 @@ from atmosphere import NEUTRAL
 from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
+from environment_skies import panorama,SKIES
+from environment_zones import zone,tint,ceiling_heights,ceiling_steps
 from light_shafts import LightShafts
 from lamp_atmosphere import failing_lamps,MAX_PANEL_DIM,MAX_POOL_DIM
 from transit_train import train_positions,CAR_LENGTH,CAR_WIDTH,TRACK_CENTER
@@ -71,8 +73,11 @@ def texture_from_pixels(pixels):
 
 
 class Renderer:
-    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True,mall_reflections=True,material_relief=True):
+    def __init__(self,camera,width,height,theme='classic',pool_reflections=True,pool_caustics=True,contact_shadows=True,bloom=True,light_shafts=True,transit_trains=True,mall_reflections=True,material_relief=True,environment_detail=True):
         self.camera = camera
+        self.environment_detail=environment_detail
+        self.environment_skies={}
+        self.environment_seed=0
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
         self.mall_reflections=mall_reflections
@@ -146,9 +151,16 @@ class Renderer:
         glUniformMatrix4fv(glGetUniformLocation(self.program,"view"),1,GL_FALSE,
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
-        glBindTexture(GL_TEXTURE_2D,self.astral_sky if self.theme_name=='observatory' else self.skybox_texture)
+        texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
+        if self.environment_detail and self.theme_name in SKIES:
+            if self.theme_name not in self.environment_skies:
+                tex=texture_from_pixels(panorama(self.theme_name))
+                glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
+                self.environment_skies[self.theme_name]=tex
+            texture=self.environment_skies[self.theme_name]
+        glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,self.theme["sky"]*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if self.environment_detail and self.theme_name in SKIES else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -163,6 +175,7 @@ class Renderer:
     def set_maze(self,maze,end,seed=None,relics=None):
         # Rebuild only on maze changes. Grid and camera use identical cell centers.
         height,width=len(maze),len(maze[0])
+        self.environment_seed=seed
         self.shafts.set_maze(maze,self.theme_name,seed)
         if self.theme_name=='transit':
             self.train_width=width
@@ -321,7 +334,7 @@ class Renderer:
         glBindTexture(GL_TEXTURE_2D,self.mall_floor)
         glBegin(GL_QUADS)
         for x,z in cells:
-            glColor3f(.83,.87,.85)
+            glColor3f(*self.zone_color('floor',x,z,(.83,.87,.85)))
             for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
                 glTexCoord2f(x+a,z+b)
                 glVertex3f(x+a,0,z+b)
@@ -335,7 +348,7 @@ class Renderer:
                 a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
                 b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
                 for low,high,c in ((0,.13,(.36,.44,.45)),(.13,1.55,(.77,.83,.81)),(1.55,1.76,(.32,.56,.59)),(1.76,TRANSIT_CEILING,(.72,.79,.78))):
-                    glColor3f(*(v*(.84 if dx else 1.) for v in c))
+                    glColor3f(*self.zone_color('wall',x,z,tuple(v*(.84 if dx else 1.) for v in c)))
                     for (px,pz),y,u in ((a,low,0),(b,low,1),(b,high,1),(a,high,0)):
                         glTexCoord2f(u,y)
                         glVertex3f(px,y,pz)
@@ -384,7 +397,7 @@ class Renderer:
         for x,z in cells:
             if (x+2*z)%4==0:
                 self.box((x,TRANSIT_CEILING-.055,z),(.72,.08,.23),(.45,.53,.53))
-                self.box((x,TRANSIT_CEILING-.10,z),(.63,.016,.17),(.95,.98,.91))
+                self.box((x,TRANSIT_CEILING-.10,z),(.63,.016,.17),self.zone_color('fixture',x,z,(.95,.98,.91)))
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.transit_sign)
         glColor3f(1,1,1)
@@ -568,14 +581,38 @@ class Renderer:
             glUseProgram(0)
             glBindTexture(GL_TEXTURE_2D,0)
 
+    def zone_color(self,kind,x,z,color):
+        if not self.environment_detail:
+            return color
+        profile=zone(self.theme_name,x,z,self.environment_seed)
+        return profile.fixture if kind=="fixture" else tint(color,getattr(profile,kind))
+
+    def interior_heights(self,maze,base):
+        if self.environment_detail:
+            return ceiling_heights(maze,self.theme_name,base)
+        return {(x,z):base for z,row in enumerate(maze) for x,wall in enumerate(row) if not wall}
+
+    @staticmethod
+    def draw_ceiling_steps(heights,color):
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for x,z,dx,dz,low,high in ceiling_steps(heights):
+            a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
+            b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
+            glColor3f(*(v*(.82 if dx else .93) for v in color))
+            for (px,pz),y in ((a,low),(b,low),(b,high),(a,high)):
+                glVertex3f(px,y,pz)
+        glEnd()
+
     def draw_mall(self,maze,end,seed):
         cells=[(x,z) for z in range(1,len(maze)-1) for x in range(1,len(maze[0])-1) if not maze[z][x]]
+        heights=self.interior_heights(maze,MALL_CEILING)
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.mall_floor)
         glBegin(GL_QUADS)
         for x,z in cells:
             # Contrasting tile stripes make the wide concourse legible.
-            glColor3f(*((.71,.84,.81) if (x%7==0 or z%7==0) else (.94,.96,.93)))
+            glColor3f(*self.zone_color('floor',x,z,(.71,.84,.81) if (x%7==0 or z%7==0) else (.94,.96,.93)))
             for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
                 glTexCoord2f(x+a,z+b)
                 glVertex3f(x+a,0,z+b)
@@ -585,17 +622,18 @@ class Renderer:
         for x,z in cells:
             glColor3f(.78,.79,.75)
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
-                glVertex3f(x+a,MALL_CEILING,z+b)
+                glVertex3f(x+a,heights[x,z],z+b)
             for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
                 if not maze[z+dz][x+dx]:
                     continue
                 a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
                 b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
-                for low,high,color in ((0,.12,(.35,.47,.45)),(.12,2.55,(.83,.84,.79)),(2.55,2.78,(.54,.73,.71)),(2.78,MALL_CEILING,(.82,.84,.80))):
-                    glColor3f(*(v*(.87 if dx else 1.) for v in color))
+                for low,high,color in ((0,.12,(.35,.47,.45)),(.12,2.55,(.83,.84,.79)),(2.55,2.78,(.54,.73,.71)),(2.78,heights[x,z],(.82,.84,.80))):
+                    glColor3f(*self.zone_color('wall',x,z,tuple(v*(.87 if dx else 1.) for v in color)))
                     for (px,pz),y in ((a,low),(b,low),(b,high),(a,high)):
                         glVertex3f(px,y,pz)
         glEnd()
+        self.draw_ceiling_steps(heights,(.70,.73,.71))
         self.wall_band(maze,.10,.135,(.20,.30,.29))
         self.wall_band(maze,2.76,2.80,(.26,.47,.45))
         self.wall_band(maze,MALL_CEILING-.12,MALL_CEILING-.08,(.52,.56,.54))
@@ -618,11 +656,16 @@ class Renderer:
                 panel(1.90,.79,.028,(.56,.65,.63),.055)
             panel(2.47,.90,.26,MALL_PALETTES[index],.032)
             panel(2.47,.55,.065,(.92,.92,.83),.050)
+        # Raised bays retain the original fixture plane and shaft alignment.
+        if self.environment_detail:
+            for x,z in cells:
+                if (x+z)%3==0 and heights[x,z]>MALL_CEILING:
+                    self.box((x,(MALL_CEILING+heights[x,z])/2,z),(.88,heights[x,z]-MALL_CEILING,.52),(.42,.47,.46))
         # Large ceiling light panels above the route; never obstruct the camera.
         glBegin(GL_QUADS)
         for x,z in cells:
             if (x+z)%3==0:
-                glColor3f(.97,1.,.98)
+                glColor3f(*self.zone_color('fixture',x,z,(.97,1.,.98)))
                 for a,b in ((-.42,-.24),(.42,-.24),(.42,.24),(-.42,.24)):
                     glVertex3f(x+a,MALL_CEILING-.01,z+b)
         glEnd()
@@ -638,11 +681,12 @@ class Renderer:
         h,w=len(maze),len(maze[0])
         cells=[(x,z) for z in range(1,h-1) for x in range(1,w-1) if not maze[z][x]]
         doors=door_plan(maze,seed)
+        heights=self.interior_heights(maze,HOTEL_CEILING)
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.hotel_carpet)
         glBegin(GL_QUADS)
         for x,z in cells:
-            glColor3f(.76,.68,.67)
+            glColor3f(*self.zone_color('floor',x,z,(.76,.68,.67)))
             for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
                 glTexCoord2f(x+a,z+b)
                 glVertex3f(x+a,0,z+b)
@@ -655,8 +699,8 @@ class Renderer:
                     continue
                 a=(x+dx*.5-dz*.5,z+dz*.5+dx*.5)
                 b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
-                for (px,pz),y,u,shade in ((a,0,0,.64),(b,0,1,.64),(b,HOTEL_CEILING,1,.91),(a,HOTEL_CEILING,0,.91)):
-                    glColor3f(shade,shade*.95,shade*.89)
+                for (px,pz),y,u,shade in ((a,0,0,.64),(b,0,1,.64),(b,heights[x,z],1,.91),(a,heights[x,z],0,.91)):
+                    glColor3f(*self.zone_color('wall',x,z,(shade,shade*.95,shade*.89)))
                     glTexCoord2f(u,y)
                     glVertex3f(px,y,pz)
         glEnd()
@@ -665,8 +709,15 @@ class Renderer:
         for x,z in cells:
             glColor3f(.71,.64,.52)
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
-                glVertex3f(x+a,HOTEL_CEILING,z+b)
+                glVertex3f(x+a,heights[x,z],z+b)
         glEnd()
+        self.draw_ceiling_steps(heights,(.47,.36,.24))
+        if self.environment_detail:
+            for x,z in cells:
+                if (x+2*z)%5==1:
+                    y=heights[x,z]
+                    self.box((x,y-.045,z),(.32,.07,.32),(.52,.36,.20))
+                    self.box((x,y-.085,z),(.24,.025,.24),self.zone_color('fixture',x,z,(1.,.87,.66)))
         skip={(x,z,dx,dz) for x,z,dx,dz,_ in doors}
         self.wall_band(maze,.025,.13,(.24,.12,.07),skip=skip)
         self.wall_band(maze,.13,.15,(.55,.36,.18),skip=skip)
@@ -691,7 +742,7 @@ class Renderer:
                     shift,y,width,height=segments[int(segment)]
                     panel(1.74+y,width,height,(.19,.12,.06),.09,(i-1)*.054+shift)
             panel(2.17,.19,.18,(.49,.31,.13),.05)
-            panel(2.17,.14,.12,(.98,.78,.43),.075)
+            panel(2.17,.14,.12,self.zone_color('fixture',x,z,(.98,.78,.43)),.075)
         x,z=end
         glColor3f(.72,.52,.24)
         glBegin(GL_QUADS)
@@ -710,7 +761,7 @@ class Renderer:
                 if wall:
                     continue
                 floor=BASIN if (x,z) in wet else 0.
-                glColor3f(*((.66,.83,.82) if floor<0 else (.87,.93,.91)))
+                glColor3f(*self.zone_color('floor',x,z,(.66,.83,.82) if floor<0 else (.87,.93,.91)))
                 for dx,dz in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
                     glTexCoord2f(x+dx,z+dz)
                     glVertex3f(x+dx,floor,z+dz)
@@ -728,7 +779,7 @@ class Renderer:
                     b=(x+dx*.5+dz*.5,z+dz*.5-dx*.5)
                     for (px,pz),y,u in ((a,floor,0),(b,floor,1),(b,top,1),(a,top,0)):
                         shade=.82 if dx else .94
-                        glColor3f(shade,shade,shade)
+                        glColor3f(*self.zone_color('wall',x,z,(shade,)*3))
                         glTexCoord2f(u,y)
                         glVertex3f(px,y,pz)
         glEnd()
@@ -741,7 +792,7 @@ class Renderer:
         for z,row in enumerate(maze):
             for x,wall in enumerate(row):
                 if not wall and (x+2*z)%5==3:
-                    glColor3f(.98,1.,.98)
+                    glColor3f(*self.zone_color('fixture',x,z,(.98,1.,.98)))
                     for dx,dz in ((-.36,-.32),(.36,-.32),(.36,.32),(-.36,.32)):
                         glVertex3f(x+dx,CEILING-.008,z+dz)
         glEnd()
@@ -1036,7 +1087,7 @@ class Renderer:
         glBindTexture(GL_TEXTURE_2D,self.carpet_texture)
         glBegin(GL_QUADS)
         for (x,z),brightness in light.items():
-            glColor3f(brightness*.92,brightness*.92,brightness*.92)
+            glColor3f(*self.zone_color('floor',x,z,(brightness*.92,)*3))
             for dx,dz,u,v in ((-.5,-.5,0,0),(-.5,.5,0,2),(.5,.5,2,2),(.5,-.5,2,0)):
                 glTexCoord2f(u,v)
                 glVertex3f(x+dx,0,z+dz)
@@ -1052,7 +1103,7 @@ class Renderer:
                 shade=brightness*(.91 if dx else .98)
                 for (px,pz),y,u,v,gradient in ((a,0,0,0,.72),(b,0,2,0,.72),
                     (b,CEILING_HEIGHT,2,3,1.),(a,CEILING_HEIGHT,0,3,1.)):
-                    glColor3f(*([shade*gradient]*3))
+                    glColor3f(*self.zone_color('wall',x,z,(shade*gradient,)*3))
                     glTexCoord2f(u,v)
                     glVertex3f(px,y,pz)
         glEnd()
@@ -1078,7 +1129,7 @@ class Renderer:
         for x,z in sorted(lamps):
             self.box((x,(CEILING_HEIGHT+LAMP_BOTTOM)/2,z),
                      (.56,CEILING_HEIGHT-LAMP_BOTTOM,.32),(.55,.54,.46))
-            glColor3f(.99,.97,.83)
+            glColor3f(*self.zone_color('fixture',x,z,(.99,.97,.83)))
             glBegin(GL_QUADS)
             for a,b in ((-.245,-.125),(.245,-.125),(.245,.125),(-.245,.125)):
                 glVertex3f(x+a,LAMP_BOTTOM-.001,z+b)
@@ -1303,6 +1354,8 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        if self.environment_skies:
+            glDeleteTextures(list(self.environment_skies.values()))
         self.shafts.close()
         self.bloom.close()
         self.contact.close()
