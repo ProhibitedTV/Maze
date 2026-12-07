@@ -59,6 +59,7 @@ class AlpineTests(unittest.TestCase):
     def test_rotation_poll_and_clear(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"alpine"),"alpine")
+        self.assertEqual(j.advance(True,False),"swamp")
         self.assertEqual(j.advance(True,False),"bamboo")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("desert",1)

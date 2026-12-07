@@ -89,6 +89,7 @@ class Archive:
             ("Among giants",worlds["redwood"],1),
             ("Beyond the dunes",worlds["desert"],1),
             ("Above the treeline",worlds["alpine"],1),
+            ("Through the wetlands",worlds["swamp"],1),
             ("Whispering grove",worlds["bamboo"],1),
             ("Long way home",distance,1000),
         ]

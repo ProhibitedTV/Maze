@@ -48,7 +48,7 @@ class BambooTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"bamboo"),"bamboo")
         self.assertEqual(j.advance(True,False),"classic")
-        p=WorldPoll();p.begin("alpine",1)
+        p=WorldPoll();p.begin("swamp",1)
         self.assertIn("bamboo",p.options)
         maze,tour=restart_maze(9,9,95,"direct","bamboo")
         e=Expedition();e.begin(maze,tour,"bamboo",95)

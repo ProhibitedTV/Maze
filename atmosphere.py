@@ -10,6 +10,7 @@ PROFILES = {
     "sanctuary": ((.052,.074),(.88,1.08),.065,60.),
     "backrooms": ((.054,.079),(1.,1.),.10,40.),
     "desert": ((.035,.085),(.82,1.08),.022,120.),
+    "swamp": ((.085,.150),(.76,1.04),.032,120.),
     "bamboo": ((.055,.108),(.81,1.09),.025,120.),
     "alpine": ((.042,.097),(.79,1.08),.018,120.),
     "redwood": ((.068,.125),(.76,1.04),.028,120.),
@@ -41,7 +42,7 @@ NEUTRAL = AtmosphereFrame()
 class Atmosphere:
     def __init__(self,theme,seed,enabled=True):
         self.profile=PROFILES.get(theme) if enabled else None
-        self.water=theme=="poolrooms" and enabled
+        self.water=theme in ("poolrooms","swamp") and enabled
         self.lamps=theme=="backrooms" and enabled
         self.transit=theme=="transit"
         self.elapsed=0.

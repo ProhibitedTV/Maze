@@ -16,6 +16,7 @@ from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
+from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_cells,plan_trees as swamp_trees,root_mesh as swamp_roots,crown_mesh as swamp_crown,reed_mesh,wood_pixels,swamp_ripples
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -43,6 +44,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'desert': {'floor': ((.90,.78,.58),(.90,.78,.58)), 'wall': (1.,1.,1.), 'fog': (.64,.49,.35), 'sky': .94},
+    'swamp': {'floor': ((.70,.65,.52),(.70,.65,.52)), 'wall': (1.,1.,1.), 'fog': (.29,.36,.29), 'sky': .9},
     'bamboo': {'floor': ((.82,.85,.66),(.82,.85,.66)), 'wall': (1.,1.,1.), 'fog': (.33,.43,.29), 'sky': .93},
     'alpine': {'floor': ((.90,.92,.96),(.90,.92,.96)), 'wall': (1.,1.,1.), 'fog': (.59,.68,.77), 'sky': 1.},
     'redwood': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.38,.43,.39), 'sky': .88},
@@ -94,6 +96,7 @@ class Renderer:
         self.redwood_textures={}
         self.alpine_textures={}
         self.bamboo_textures={}
+        self.swamp_textures={}
         self.desert_textures={}
         self.environment_seed=0
         self.width,self.height=width,height
@@ -168,17 +171,17 @@ class Renderer:
         self.caustic_list=glGenLists(1)
         self.lamp_pools=()
 
-    def sky(self,atmosphere=NEUTRAL):
+    def sky(self,atmosphere=NEUTRAL,view=None):
         glUseProgram(self.program)
         glDepthMask(GL_FALSE)
         glDepthFunc(GL_LEQUAL)
         glUniformMatrix4fv(glGetUniformLocation(self.program,"projection"),1,GL_FALSE,
                            self.camera.get_projection_matrix().flatten("F"))
         glUniformMatrix4fv(glGetUniformLocation(self.program,"view"),1,GL_FALSE,
-                           self.camera.get_view_matrix_without_translation().flatten("F"))
+                           (self.camera.get_view_matrix_without_translation() if view is None else view).flatten("F"))
         glActiveTexture(GL_TEXTURE0)
         texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
-        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','bamboo'):
+        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','swamp','bamboo'):
             if self.theme_name not in self.environment_skies:
                 tex=texture_from_pixels(mountain_panorama() if self.theme_name=='alpine' else panorama(self.theme_name))
                 glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
@@ -186,7 +189,7 @@ class Renderer:
             texture=self.environment_skies[self.theme_name]
         glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','bamboo') else self.theme["sky"])*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','swamp','bamboo') else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -220,11 +223,20 @@ class Renderer:
             self.desert_textures={name:texture_from_pixels(fn()) for name,fn in (('rock',sandstone_pixels),('sand',sand_pixels))}
         if self.theme_name=='alpine' and not self.alpine_textures:
             self.alpine_textures={name:texture_from_pixels(fn()) for name,fn in (('snow',snow_pixels),('granite',granite_pixels),('bark',redwood_bark_pixels))}
+        if self.theme_name=='swamp':
+            if not self.swamp_textures:
+                self.swamp_textures={name:texture_from_pixels(fn()) for name,fn in (('wood',wood_pixels),('bark',bark_pixels),('ripple',swamp_ripples))}
+            self.build_swamp_water(maze)
         if self.theme_name=='bamboo' and not self.bamboo_textures:
             self.bamboo_textures={name:texture_from_pixels(fn()) for name,fn in (('ground',bamboo_ground),('brush',foliage_pixels))}
         glNewList(self.display_list,GL_COMPILE)
         if self.theme_name=='bamboo':
             self.draw_bamboo(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
+        if self.theme_name=='swamp':
+            self.draw_swamp(maze,end,seed)
             self.draw_relics(relics or {})
             glEndList()
             return
@@ -1001,7 +1013,7 @@ class Renderer:
             if glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE:
                 raise RuntimeError("reflection framebuffer incomplete")
             self.water_uniforms={n:glGetUniformLocation(self.water_program,n) for n in
-                ("reflectionTex","rippleTex","screenSize","eyePosition","offset","fogDensity","fogColor")}
+                ("reflectionTex","rippleTex","screenSize","eyePosition","offset","fogDensity","fogColor","waterTint")}
             return True
         except Exception:
             self.reflection_failed=True
@@ -1026,6 +1038,9 @@ class Renderer:
             mirror=reflection_matrix()
             mirror[1,3]=2.*plane
             view=self.camera.get_view_matrix()@mirror
+            if self.theme_name=='swamp':
+                sky_view=view.copy();sky_view[:3,3]=0.
+                self.sky(atmosphere,view=sky_view)
             glLoadMatrixf(view.flatten("F"))
             # Clip the submerged geometry at the actual water plane.
             glClipPlane(GL_CLIP_PLANE0,(0.,1.,0.,-plane-1e-5 if plane==0. else -plane))
@@ -1049,8 +1064,10 @@ class Renderer:
         glBindTexture(GL_TEXTURE_2D,self.reflection_color)
         glUniform1i(u["reflectionTex"],0)
         glActiveTexture(GL_TEXTURE1)
-        glBindTexture(GL_TEXTURE_2D,self.pool_water)
+        swamp=self.theme_name=='swamp'
+        glBindTexture(GL_TEXTURE_2D,self.swamp_textures['ripple'] if swamp else self.pool_water)
         glUniform1i(u["rippleTex"],1)
+        glUniform3f(u['waterTint'],*((.085,.18,.12) if swamp else (.12,.43,.45)))
         glUniform2f(u["screenSize"],self.width,self.height)
         glUniform3f(u["eyePosition"],*self.camera.position)
         glUniform1f(u["offset"],atmosphere.water_offset)
@@ -1072,7 +1089,7 @@ class Renderer:
     def draw_pool_water(self,offset):
         # One batched translucent surface; texture motion uses the simulation clock.
         glEnable(GL_TEXTURE_2D)
-        glBindTexture(GL_TEXTURE_2D,self.pool_water)
+        glBindTexture(GL_TEXTURE_2D,self.swamp_textures['ripple'] if self.theme_name=='swamp' else self.pool_water)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(GL_FALSE)
@@ -1204,6 +1221,75 @@ class Renderer:
         glDisable(GL_TEXTURE_2D)
         x,z=end
         self.box((x,.012,z),(.56,.024,.56),(.68,.43,.24))
+        glColor3f(1,1,1)
+
+    def build_swamp_water(self,maze):
+        glNewList(self.water_list,GL_COMPILE)
+        glBegin(GL_QUADS)
+        for x,z in water_cells(maze):
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f((x+a)*.75,(z+b)*.75)
+                glVertex3f(x+a,SWAMP_WATER,z+b)
+        glEnd()
+        glEndList()
+
+    def draw_swamp(self,maze,end,seed):
+        # Open cells are a continuous dry boardwalk at the navigation plane.
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.swamp_textures['wood'])
+        glBegin(GL_QUADS)
+        for x,z in boardwalk_cells(maze):
+            tone=(.87,.74,.94)[jungle_region(x,z,seed)]
+            glColor3f(tone,tone,tone*.91)
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+        glEnd()
+        glBegin(GL_QUADS)
+        for x,z,dx,dz in boundary_faces(maze):
+            glColor3f(.57,.53,.43)
+            for u,y,v in ((-.5,-.14,0),(.5,-.14,0),(.5,0,1),(-.5,0,1)):
+                glTexCoord2f(u+.5,v*.15);glVertex3f(x+dx*.5-dz*u,y,z+dz*.5+dx*u)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glColor3f(.11,.15,.095)
+        glBegin(GL_QUADS)
+        for x,z in water_cells(maze):
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glVertex3f(x+a,SWAMP_BED,z+b)
+        glEnd()
+        trees=tuple(swamp_trees(maze,seed))
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.swamp_textures['bark'])
+        glBegin(GL_QUADS)
+        for tree in trees:
+            for i in range(10):
+                a,b=i*math.tau/10,(i+1)*math.tau/10
+                tone=.65+.18*math.cos(a-.7)
+                glColor3f(tone,tone,tone*.92)
+                for angle,t,u in ((a,0,i/10),(b,0,(i+1)/10),(b,1,(i+1)/10),(a,1,i/10)):
+                    rr=tree.radius*(1-.64*t)
+                    glTexCoord2f(u,t*tree.height*.6)
+                    glVertex3f(tree.x+rr*math.cos(angle),SWAMP_BED+(tree.height-SWAMP_BED)*t,tree.z+rr*math.sin(angle))
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_TRIANGLES)
+        for tree in trees:
+            for color,tri in swamp_roots(tree):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+            for color,tri in swamp_crown(tree):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+        for color,tri in reed_mesh(maze,seed):
+            glColor3f(*color)
+            for p in tri:glVertex3f(*p)
+        glEnd()
+        # Sparse wooden support posts on the water side, outside the path.
+        for x,z,dx,dz in boundary_faces(maze):
+            if (x+z)%3==0:
+                self.box((x+dx*.58,-.20,z+dz*.58),(.11,.74,.11),(.32,.25,.16))
+        x,z=end
+        self.box((x,.014,z),(.56,.028,.56),(.49,.58,.36))
         glColor3f(1,1,1)
 
     def draw_bamboo(self,maze,end,seed):
@@ -1698,8 +1784,8 @@ class Renderer:
         mall_reflected=False
         if self.theme_name=='mall' and self.mall_reflections and self.ensure_mall_reflection():
             mall_reflected=self.render_pool_reflection(atmosphere,plane=0.)
-        if self.theme_name=='poolrooms' and self.pool_reflections:
-            reflected=self.render_pool_reflection(atmosphere)
+        if self.theme_name in ('poolrooms','swamp') and self.pool_reflections:
+            reflected=self.render_pool_reflection(atmosphere,plane=SWAMP_WATER if self.theme_name=='swamp' else WATER)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
         if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit','grandhotel'):
             self.sky(atmosphere)
@@ -1719,8 +1805,8 @@ class Renderer:
             self.draw_mall_reflection(atmosphere)
         if self.contact_enabled and self.theme_name in INTERIORS:
             self.contact.draw(self.camera)
-        if self.theme_name=='poolrooms':
-            if self.pool_caustics:
+        if self.theme_name in ('poolrooms','swamp'):
+            if self.theme_name=='poolrooms' and self.pool_caustics:
                 self.draw_caustics(atmosphere)
             if reflected:
                 self.draw_reflective_water(atmosphere)
@@ -1771,6 +1857,8 @@ class Renderer:
     def close(self):
         if self.desert_textures:
             glDeleteTextures(list(self.desert_textures.values()))
+        if self.swamp_textures:
+            glDeleteTextures(list(self.swamp_textures.values()))
         if self.bamboo_textures:
             glDeleteTextures(list(self.bamboo_textures.values()))
         if self.alpine_textures:

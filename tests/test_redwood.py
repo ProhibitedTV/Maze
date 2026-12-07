@@ -41,6 +41,7 @@ class RedwoodTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False,"redwood"),"redwood")
         self.assertEqual(j.advance(True,False),"desert")
         self.assertEqual(j.advance(True,False),"alpine")
+        self.assertEqual(j.advance(True,False),"swamp")
         self.assertEqual(j.advance(True,False),"bamboo")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("jungle",1)
