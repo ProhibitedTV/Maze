@@ -15,6 +15,7 @@ from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
+from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
 from jungle import (boundary_faces,region as jungle_region,edge_height,plan_plants,fern_mesh,canopy_mesh,trail_pixels,foliage_pixels,bark_pixels)
 from outdoor_materials import wall_light,masonry_pixels
 from environment_zones import zone,tint,ceiling_heights,ceiling_steps,zone_index,textile_variant
@@ -38,6 +39,7 @@ THEMES = {
     'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
+    'redwood': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.38,.43,.39), 'sky': .88},
     'jungle': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.27,.37,.29), 'sky': .88},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
     'transit': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.17,.23,.25), 'sky': 0.},
@@ -83,6 +85,7 @@ class Renderer:
         self.environment_detail=environment_detail
         self.environment_skies={}
         self.jungle_textures={}
+        self.redwood_textures={}
         self.environment_seed=0
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
@@ -166,7 +169,7 @@ class Renderer:
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
         texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
-        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name=='jungle':
+        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood'):
             if self.theme_name not in self.environment_skies:
                 tex=texture_from_pixels(panorama(self.theme_name))
                 glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
@@ -174,7 +177,7 @@ class Renderer:
             texture=self.environment_skies[self.theme_name]
         glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name=='jungle' else self.theme["sky"])*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood') else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -202,7 +205,14 @@ class Renderer:
             self.build_caustics(maze)
         if self.theme_name=='jungle' and not self.jungle_textures:
             self.jungle_textures={name:texture_from_pixels(fn()) for name,fn in (('trail',trail_pixels),('foliage',foliage_pixels),('bark',bark_pixels))}
+        if self.theme_name=='redwood' and not self.redwood_textures:
+            self.redwood_textures={name:texture_from_pixels(fn()) for name,fn in (('trail',forest_floor_pixels),('foliage',foliage_pixels),('bark',redwood_bark_pixels))}
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='redwood':
+            self.draw_redwood(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='jungle':
             self.draw_jungle(maze,end,seed)
             self.draw_relics(relics or {})
@@ -1106,6 +1116,75 @@ class Renderer:
             glEnd()
         glColor3f(1,1,1)
 
+    def draw_woodland_bank_joins(self,maze,seed,redwood=False):
+        # Close gaps behind the sloping faces with a lower continuous opaque
+        # vegetation volume in each solid cell; never intrude into trails.
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                if not solid:continue
+                h=brush_height(x,z,seed)*.75 if redwood else 1.18
+                glColor3f(.50,.66,.46)
+                for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                    glTexCoord2f(a+.5,b+.5);glVertex3f(x+a,h,z+b)
+                for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                    nx,nz=x+dx,z+dz
+                    if not (0<=nx<len(row) and 0<=nz<len(maze)) or maze[nz][nx]:continue
+                    for u,y,v in ((-.5,0,0),(.5,0,0),(.5,h,1),(-.5,h,1)):
+                        glTexCoord2f(u+.5,v);glVertex3f(x+dx*.5-dz*u,y,z+dz*.5+dx*u)
+        glEnd()
+
+    def draw_redwood(self,maze,end,seed):
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.redwood_textures['trail'])
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                tone=(.84,.80,.66)[jungle_region(x,z,seed)]*(.65 if solid else 1.)
+                glColor3f(tone,tone,tone*.92)
+                for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.redwood_textures['foliage'])
+        self.draw_woodland_bank_joins(maze,seed,True)
+        glBegin(GL_QUADS)
+        for x,z,dx,dz in boundary_faces(maze):
+            h=brush_height(x+dx,z+dz,seed)
+            for i in range(4):
+                a=-.5+i/4;b=a+.25
+                for u,t in ((a,0),(b,0),(b,1),(a,1)):
+                    y=h*(.68+.32*math.cos(u*math.tau)**2)*t
+                    d=.51+.18*t
+                    glColor3f(.51+.14*t,.67+.22*t,.45+.11*t)
+                    glTexCoord2f(u+.5,t);glVertex3f(x+dx*d-dz*u,y,z+dz*d+dx*u)
+        glEnd()
+        ferns,trees=plan_forest(maze,seed)
+        glBindTexture(GL_TEXTURE_2D,self.redwood_textures['bark'])
+        glBegin(GL_QUADS)
+        for tree in trees:
+            for i in range(12):
+                a,b=i*math.tau/12,(i+1)*math.tau/12
+                tone=.72+.18*math.cos(a-.9)
+                glColor3f(tone,tone,tone)
+                for angle,y,r,u in ((a,0,tree.radius,i/12),(b,0,tree.radius,(i+1)/12),
+                                    (b,tree.height,tree.radius*.35,(i+1)/12),(a,tree.height,tree.radius*.35,i/12)):
+                    glTexCoord2f(u,y*.55);glVertex3f(tree.x+r*math.cos(angle),y,tree.z+r*math.sin(angle))
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_TRIANGLES)
+        for fern in ferns:
+            for color,tri in fern_mesh(fern):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+        for tree in trees:
+            for color,tri in crown_mesh(tree):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+        glEnd()
+        x,z=end
+        self.box((x,.016,z),(.60,.032,.60),(.38,.43,.31))
+        glColor3f(1,1,1)
+
     def draw_jungle(self,maze,end,seed):
         # The trail floor is continuous and dirt-textured. Solid cells have
         # darker leaf-litter ground instead of architectural wall blocks.
@@ -1123,6 +1202,7 @@ class Renderer:
         # Full inexpensive coverage on every trail boundary, shaped as
         # uneven vegetation banks with angled leaf-textured surfaces.
         glBindTexture(GL_TEXTURE_2D,self.jungle_textures['foliage'])
+        self.draw_woodland_bank_joins(maze,seed)
         glBegin(GL_QUADS)
         for x,z,dx,dz in boundary_faces(maze):
             height=edge_height(x,z,dx,dz,seed)
@@ -1517,6 +1597,8 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        if self.redwood_textures:
+            glDeleteTextures(list(self.redwood_textures.values()))
         if self.jungle_textures:
             glDeleteTextures(list(self.jungle_textures.values()))
         if self.environment_skies:

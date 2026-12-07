@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -189,3 +189,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Jungle trails
 
 `--theme jungle` is a natural outdoor labyrinth: dirt and leaf-litter trails, glades, continuous uneven leaf-textured vegetation banks instead of brick walls, individually folded fern leaflets, textured tapered tree trunks and elevated layered tropical foliage. Three seeded regional palettes vary the understory; a distinct humid tropical sky and dynamic mist complement the canopy. The original maze graph is connected, with only bounded glade carving. Detailed fern and tree counts are capped at 680 and 160; the inexpensive bank geometry covers all trail boundaries. Ferns stay within the outer 0.14 m of a trail, and overhanging canopy stays above 1.85 m. No transparent foliage or dynamic collision. Earth footsteps, optional reviewed jungle ambience, voting, benchmark and Deep Canopy archive milestone are integrated. This is original stylized vegetation, not scanned botanical assets. Existing worlds are unchanged.
+
+### Redwood forest
+
+`--theme redwood` adds a cool misty woodland with tall tapered reddish trunks, original deeply ridged bark, needle litter, low textured brush, detailed fern margins and high irregular needle sprays. Tree heights range 5.2–9.8 m in the stylized maze scale. The connected trail and glade topology is shared with Jungle, but tall trunks and lower understory create a distinct silhouette. A separate cool forest panorama and atmosphere, Among Giants achievement, audience voting, earth footsteps and optional reviewed ambience are integrated. Up to 180 detailed trees and 420 ferns, opaque geometry, no new physics. Both forest worlds now close visible joins between vegetation banks with solid-cell foliage volumes. No botanical scans or real-scale redwood reconstruction.
