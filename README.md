@@ -2,6 +2,18 @@
 
 A recreation of the classic Windows 95 3D Maze screensaver with an autonomous corridor tour, original repository brick and sky textures, and a foundation for future visual improvements.
 
+## Gameplay screenshots
+
+Actual in-game captures from the OpenGL renderer. In Journey mode, each completed maze leads to a different world.
+
+![A train alongside the tiled underground platform](docs/screenshots/transit.jpg)
+
+*Underground Transit*
+
+| Poolrooms | Bamboo Forest | Jungle |
+| :---: | :---: | :---: |
+| [![Turquoise water and ceramic tile inside the Poolrooms](docs/screenshots/poolrooms.jpg)](docs/screenshots/poolrooms.jpg) | [![A trail between dense stands of bamboo](docs/screenshots/bamboo-forest.jpg)](docs/screenshots/bamboo-forest.jpg) | [![Sunlit jungle canopy above a corridor of broad leaves](docs/screenshots/jungle-canopy.jpg)](docs/screenshots/jungle-canopy.jpg) |
+
 ## Run
 
 Requires Python 3.11 or 3.12 and an OpenGL 3.3 compatibility context (desktop graphics drivers). From the repository:
