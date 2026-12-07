@@ -39,6 +39,7 @@ class RedwoodTests(unittest.TestCase):
         self.assertGreater(np.abs(a.astype(float)-panorama("jungle",256,128)).mean(),5.)
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"redwood"),"redwood")
+        self.assertEqual(j.advance(True,False),"desert")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("jungle",1)
         self.assertIn("redwood",p.options)
