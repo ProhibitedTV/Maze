@@ -61,6 +61,7 @@ class JungleTests(unittest.TestCase):
     def test_rotation_poll_and_actual_clear(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"jungle"),"jungle")
+        self.assertEqual(j.advance(True,False),"redwood")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("grandhotel",1)
         self.assertIn("jungle",p.options)
