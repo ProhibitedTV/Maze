@@ -16,6 +16,7 @@ from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
+from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
 from jungle import (boundary_faces,region as jungle_region,edge_height,plan_plants,fern_mesh,canopy_mesh,trail_pixels,foliage_pixels,bark_pixels)
@@ -42,6 +43,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'desert': {'floor': ((.90,.78,.58),(.90,.78,.58)), 'wall': (1.,1.,1.), 'fog': (.64,.49,.35), 'sky': .94},
+    'bamboo': {'floor': ((.82,.85,.66),(.82,.85,.66)), 'wall': (1.,1.,1.), 'fog': (.33,.43,.29), 'sky': .93},
     'alpine': {'floor': ((.90,.92,.96),(.90,.92,.96)), 'wall': (1.,1.,1.), 'fog': (.59,.68,.77), 'sky': 1.},
     'redwood': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.38,.43,.39), 'sky': .88},
     'jungle': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.27,.37,.29), 'sky': .88},
@@ -91,6 +93,7 @@ class Renderer:
         self.jungle_textures={}
         self.redwood_textures={}
         self.alpine_textures={}
+        self.bamboo_textures={}
         self.desert_textures={}
         self.environment_seed=0
         self.width,self.height=width,height
@@ -175,7 +178,7 @@ class Renderer:
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
         texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
-        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine'):
+        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','bamboo'):
             if self.theme_name not in self.environment_skies:
                 tex=texture_from_pixels(mountain_panorama() if self.theme_name=='alpine' else panorama(self.theme_name))
                 glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
@@ -183,7 +186,7 @@ class Renderer:
             texture=self.environment_skies[self.theme_name]
         glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine') else self.theme["sky"])*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine','bamboo') else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -217,7 +220,14 @@ class Renderer:
             self.desert_textures={name:texture_from_pixels(fn()) for name,fn in (('rock',sandstone_pixels),('sand',sand_pixels))}
         if self.theme_name=='alpine' and not self.alpine_textures:
             self.alpine_textures={name:texture_from_pixels(fn()) for name,fn in (('snow',snow_pixels),('granite',granite_pixels),('bark',redwood_bark_pixels))}
+        if self.theme_name=='bamboo' and not self.bamboo_textures:
+            self.bamboo_textures={name:texture_from_pixels(fn()) for name,fn in (('ground',bamboo_ground),('brush',foliage_pixels))}
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='bamboo':
+            self.draw_bamboo(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='alpine':
             self.draw_alpine(maze,end,seed)
             self.draw_relics(relics or {})
@@ -1196,6 +1206,37 @@ class Renderer:
         self.box((x,.012,z),(.56,.024,.56),(.68,.43,.24))
         glColor3f(1,1,1)
 
+    def draw_bamboo(self,maze,end,seed):
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.bamboo_textures['ground'])
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glColor3f(*(v*(.66 if solid else 1.) for v in dapple(x+a,z+b,seed)))
+                    glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+        glEnd()
+        # Low undergrowth fills every solid boundary even on huge mazes.
+        glBindTexture(GL_TEXTURE_2D,self.bamboo_textures['brush'])
+        self.draw_woodland_bank_joins(maze,seed,True)
+        glDisable(GL_TEXTURE_2D)
+        culms=tuple(plan_culms(maze,seed))
+        glBegin(GL_QUADS)
+        for c in culms:
+            for color,quad in culm_quads(c):
+                glColor3f(*color)
+                for p in quad:glVertex3f(*p)
+        glEnd()
+        glBegin(GL_TRIANGLES)
+        for c in culms[::2][:MAX_LEAF_SPRAYS]:
+            for color,tri in bamboo_leaves(c):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+        glEnd()
+        x,z=end
+        self.box((x,.014,z),(.56,.028,.56),(.45,.59,.31))
+        glColor3f(1,1,1)
+
     def draw_alpine(self,maze,end,seed):
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.alpine_textures['snow'])
@@ -1730,6 +1771,8 @@ class Renderer:
     def close(self):
         if self.desert_textures:
             glDeleteTextures(list(self.desert_textures.values()))
+        if self.bamboo_textures:
+            glDeleteTextures(list(self.bamboo_textures.values()))
         if self.alpine_textures:
             glDeleteTextures(list(self.alpine_textures.values()))
         if self.redwood_textures:

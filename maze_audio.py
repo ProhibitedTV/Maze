@@ -37,6 +37,7 @@ CUES = {
     "redwood_bed": (24,24,2,True,"Quiet coastal redwood forest, soft wind high in branches, distant woodland birds, continuous natural field ambience, no speech or music"),
     "desert_bed": (24,24,2,True,"Quiet sandstone canyon, light dry wind and distant natural desert ambience, seamless field recording, no voices or music"),
     "alpine_bed": (24,24,2,True,"Quiet alpine winter trail, soft cold wind and distant conifer movement, seamless natural ambience, no voices or music"),
+    "bamboo_bed": (24,24,2,True,"Quiet bamboo grove with subtle leaves rustling, light breeze and soft distant birds, continuous natural ambience, no voices or music"),
 }
 
 def digest(path):

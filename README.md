@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine → Bamboo Forest with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -201,3 +201,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Alpine wilderness
 
 `--theme alpine` adds snowy connected trails, shared-corner snowbanks, granite outcrops, snow-covered conifers and three distant mountain ridges in a spherical winter sky. Up to 144 pines and 160 boulders; low boughs stay inside solid cells and higher boughs clear 1.85 m of headroom. Includes dynamic haze, voting, Above the Treeline achievement, benchmark and optional winter ambience. Earth footsteps are reused until snow recordings exist; no snow physics or photographed mountains.
+
+### Bamboo forest
+
+`--theme bamboo` adds dense clusters of tapered, jointed green bamboo, elevated narrow leaf sprays, earthen needle and leaf litter, low undergrowth and continuous baked-style canopy-filtered ground shading. An original warm green daylight panorama and changing haze give the grove its own atmosphere. The wilderness trail graph remains connected and lower culms stay inside solid cells; leaf sprays clear 1.90 m. Up to 420 clumps, 1,680 culms and 840 leaf groups; static opaque geometry, no dynamic vegetation physics. Includes Whispering Grove achievement, voting, benchmark and optional reviewed ambience. Stylized geometry, not botanical scans.
