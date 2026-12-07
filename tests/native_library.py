@@ -9,7 +9,7 @@ from camera import Camera
 from renderer import Renderer
 from main import restart_maze
 from atmosphere import Atmosphere
-from library_world import ceiling_plan,fixture_cells,CEILING
+from library_world import ceiling_plan,fixture_cells,CEILING,vault_cells,TALL_CEILING,VAULT_RISE
 
 pygame.display.init()
 pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
@@ -91,6 +91,19 @@ try:
     halo=np.count_nonzero((delta>1)&(luma<.76*255))
     assert halo>20,"no halo beyond the bright source"
     print("MAZE LIBRARY: fixture halo pixels",int(halo))
+    # Capture a real vaulted reading bay from a walkable adjacent cell.
+    vaults=vault_cells(heights)
+    assert vaults
+    views=[(vx,vz,nx,nz) for vx,vz in sorted(vaults)
+           for nx,nz in ((vx+1,vz),(vx-1,vz),(vx,vz+1),(vx,vz-1))
+           if (nx,nz) in heights]
+    assert views
+    vx,vz,nx,nz=min(views,key=lambda v:abs(v[0]-1)+abs(v[1]-1))
+    camera.position=[vx,.62,vz]
+    camera.look_at=[vx+.18*(nx-vx),TALL_CEILING+VAULT_RISE,vz+.18*(nz-vz)]
+    vault_image=capture("ribbed-vault",None)
+    assert np.abs(vault_image-lamp_on).mean()>3.,"vault view indistinguishable from low fixture"
+    print("MAZE LIBRARY: native ribbed vault capture",len(vaults),"vaulted cells")
     print("MAZE LIBRARY: native entrance, ceiling and trail captures passed")
 finally:
     renderer.close()
