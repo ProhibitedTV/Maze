@@ -19,7 +19,8 @@ from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
 from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_cells,plan_trees as swamp_trees,root_mesh as swamp_roots,crown_mesh as swamp_crown,reed_mesh,wood_pixels,swamp_ripples
 from library_world import (CEILING as LIB_CEILING,ceiling_plan as library_ceiling,
                            fixture_cells,fixture_pool,case_kind,detailed_faces,books,
-                           parquet_pixels,case_atlas_pixels,case_uv,has_raised_books)
+                           parquet_pixels,case_atlas_pixels,case_uv,has_raised_books,
+                           vault_cells,vault_quads,VAULT_RISE)
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -1306,6 +1307,7 @@ class Renderer:
 
     def draw_library(self,maze,end,seed):
         heights=library_ceiling(maze)
+        vaults=vault_cells(heights)
         fixtures=fixture_cells(heights)
         light_cache={}
         def light_at(x,z):
@@ -1346,6 +1348,11 @@ class Renderer:
         glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
         for (x,z),h in heights.items():
+            if (x,z) in vaults:
+                for color,quad in vault_quads(x,z):
+                    glColor3f(*color)
+                    for p in quad:glVertex3f(*p)
+                continue
             glColor3f(*((.57,.49,.37) if h>LIB_CEILING else (.61,.54,.43)))
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
                 glVertex3f(x+a,h,z+b)
@@ -1400,6 +1407,8 @@ class Renderer:
         for (x,z),h in fixtures.items():
             bay=h>LIB_CEILING
             if bay:
+                if (x,z) in vaults:
+                    self.box((x,h+VAULT_RISE*.5-.015,z),(.035,VAULT_RISE+.03,.035),(.46,.30,.13))
                 self.box((x,h-.035,z),(.24,.07,.19),(.36,.232,.094))
                 self.box((x,h-.22,z),(.026,.39,.026),(.56,.39,.17))
                 self.box((x,h-.441,z),(.44,.052,.25),(.45,.30,.12))
