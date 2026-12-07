@@ -3,7 +3,8 @@ import numpy as np
 from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
                            case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
-                           CEILING,TALL_CEILING,MAX_DETAIL)
+                           CEILING,TALL_CEILING,MAX_DETAIL,vault_cells,vault_height,
+                           vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -11,6 +12,32 @@ from audience import WorldPoll
 from expedition import Expedition
 
 class LibraryTests(unittest.TestCase):
+    def test_vault_mesh_is_bounded_sealed_and_above_walking_volume(self):
+        heights={(x,z):TALL_CEILING for x in range(30) for z in range(30)}
+        heights[1,1]=CEILING
+        selected=vault_cells(heights)
+        self.assertEqual(len(selected),MAX_VAULTS)
+        self.assertEqual(selected,vault_cells(dict(reversed(list(heights.items())))))
+        self.assertNotIn((1,1),selected)
+        self.assertIn((1,2),selected)
+        self.assertEqual(vault_height(0.,0.),TALL_CEILING+VAULT_RISE)
+        for i in range(VAULT_STEPS+1):
+            u=-.5+i/VAULT_STEPS
+            for a,b in ((u,-.5),(u,.5),(-.5,u),(.5,u)):
+                self.assertAlmostEqual(vault_height(a,b),TALL_CEILING)
+        quads=list(vault_quads(2,3))
+        self.assertEqual(len(quads),VAULT_STEPS**2+2*VAULT_STEPS)
+        for color,quad in quads:
+            self.assertEqual(len(quad),4)
+            self.assertTrue(all(0<=c<=1 for c in color))
+            for x,y,z in quad:
+                self.assertTrue(1.5<=x<=2.5 and 2.5<=z<=3.5)
+                self.assertTrue(TALL_CEILING-.023<=y<=TALL_CEILING+VAULT_RISE)
+        maze,_=restart_maze(21,21,95,"direct","library")
+        plan=ceiling_plan(maze)
+        self.assertTrue(vault_cells(plan))
+        self.assertTrue(all(plan[p]==TALL_CEILING for p in vault_cells(plan)))
+
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
         self.assertEqual(fixtures,{(1,0):CEILING,(3,3):TALL_CEILING})
