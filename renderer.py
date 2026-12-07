@@ -1335,6 +1335,11 @@ class Renderer:
                 glColor3f(*col)
                 for u,y in ((-.5,lo),(.5,lo),(.5,hi),(-.5,hi)):
                     glVertex3f(x+dx*.50-dz*u,y,z+dz*.50+dx*u)
+            # Seal the top and bottom of the recessed bookcase.
+            glColor3f(.30,.18,.10)
+            for y in (.12,2.32):
+                for depth,u in ((.50,-.5),(.63,-.5),(.63,.5),(.50,.5)):
+                    glVertex3f(x+dx*depth-dz*u,y,z+dz*depth+dx*u)
             # Close the lateral bookcase recess at both ends.
             glColor3f(.30,.18,.10)
             for u in (-.5,.5):

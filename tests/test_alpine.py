@@ -61,6 +61,7 @@ class AlpineTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False,"alpine"),"alpine")
         self.assertEqual(j.advance(True,False),"swamp")
         self.assertEqual(j.advance(True,False),"bamboo")
+        self.assertEqual(j.advance(True,False),"library")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("desert",1)
         self.assertIn("alpine",p.options)

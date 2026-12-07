@@ -57,6 +57,7 @@ class SwampTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"swamp"),"swamp")
         self.assertEqual(j.advance(True,False),"bamboo")
+        self.assertEqual(j.advance(True,False),"library")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("alpine",1)
         self.assertIn("swamp",p.options)
