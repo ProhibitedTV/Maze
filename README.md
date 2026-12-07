@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine → Cypress Swamp → Bamboo Forest with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine → Cypress Swamp → Bamboo Forest → Library with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -209,3 +209,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Bamboo forest
 
 `--theme bamboo` adds dense jointed green culms, narrow elevated leaf sprays, leaf-litter trails, low undergrowth and baked canopy-filtered ground shading. Up to 420 clumps, 1,680 culms and 840 leaf groups, with opaque static geometry and clear walking routes. Includes Whispering Grove achievement, voting, benchmark and optional reviewed ambience. Original stylized vegetation.
+
+### Endless library
+
+`--theme library` adds recessed full-height bookcases, original packed-book textures and raised book spines, parquet flooring, tall reading bays and brass ceiling fixtures. The connected glade graph creates wider reading alcoves; static shelf detail is bounded and does not project into the navigation corridor. No sky; warm interior fog, localized contact shading and bloom, Last Page achievement, audience voting, benchmark and optional reviewed room tone and wood footsteps. Original stylized books and architecture.

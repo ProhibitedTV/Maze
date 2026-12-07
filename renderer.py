@@ -17,6 +17,7 @@ from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
 from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_cells,plan_trees as swamp_trees,root_mesh as swamp_roots,crown_mesh as swamp_crown,reed_mesh,wood_pixels,swamp_ripples
+from library_world import CEILING as LIB_CEILING,ceiling_plan as library_ceiling,case_kind,detailed_faces,books,parquet_pixels,case_pixels
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -45,6 +46,7 @@ THEMES = {
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'desert': {'floor': ((.90,.78,.58),(.90,.78,.58)), 'wall': (1.,1.,1.), 'fog': (.64,.49,.35), 'sky': .94},
     'swamp': {'floor': ((.70,.65,.52),(.70,.65,.52)), 'wall': (1.,1.,1.), 'fog': (.29,.36,.29), 'sky': .9},
+    'library': {'floor': ((.74,.59,.42),(.74,.59,.42)), 'wall': (1.,1.,1.), 'fog': (.24,.17,.11), 'sky': 0.},
     'bamboo': {'floor': ((.82,.85,.66),(.82,.85,.66)), 'wall': (1.,1.,1.), 'fog': (.33,.43,.29), 'sky': .93},
     'alpine': {'floor': ((.90,.92,.96),(.90,.92,.96)), 'wall': (1.,1.,1.), 'fog': (.59,.68,.77), 'sky': 1.},
     'redwood': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.38,.43,.39), 'sky': .88},
@@ -96,6 +98,7 @@ class Renderer:
         self.redwood_textures={}
         self.alpine_textures={}
         self.bamboo_textures={}
+        self.library_textures={}
         self.swamp_textures={}
         self.desert_textures={}
         self.environment_seed=0
@@ -229,7 +232,14 @@ class Renderer:
             self.build_swamp_water(maze)
         if self.theme_name=='bamboo' and not self.bamboo_textures:
             self.bamboo_textures={name:texture_from_pixels(fn()) for name,fn in (('ground',bamboo_ground),('brush',foliage_pixels))}
+        if self.theme_name=='library' and not self.library_textures:
+            self.library_textures={name:texture_from_pixels(fn()) for name,fn in (('floor',parquet_pixels),('cases',case_pixels))}
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='library':
+            self.draw_library(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='bamboo':
             self.draw_bamboo(maze,end,seed)
             self.draw_relics(relics or {})
@@ -1292,6 +1302,72 @@ class Renderer:
         self.box((x,.014,z),(.56,.028,.56),(.49,.58,.36))
         glColor3f(1,1,1)
 
+    def draw_library(self,maze,end,seed):
+        heights=library_ceiling(maze)
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.library_textures['floor'])
+        glBegin(GL_QUADS)
+        for (x,z),h in heights.items():
+            tone=(.88,.76,.94)[jungle_region(x,z,seed)]
+            glColor3f(tone,tone,tone*.91)
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+        glEnd()
+        # Bookshelf fronts cover every exposed wall; all book geometry is
+        # recessed behind the original wall boundary, never in the route.
+        glBindTexture(GL_TEXTURE_2D,self.library_textures['cases'])
+        glBegin(GL_QUADS)
+        for x,z,dx,dz in boundary_faces(maze):
+            kind=case_kind(x,z,dx,dz,seed)
+            shade=(.74 if dx else .92)*(1.-.035*(kind%3))
+            for u,y,a,b in ((-.5,.12,0,0),(.5,.12,1,0),(.5,2.32,1,1),(-.5,2.32,0,1)):
+                glColor3f(shade,shade,shade*.86)
+                glTexCoord2f(a,b);glVertex3f(x+dx*.63-dz*u,y,z+dz*.63+dx*u)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_QUADS)
+        for (x,z),h in heights.items():
+            glColor3f(.57,.46,.32)
+            for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
+                glVertex3f(x+a,h,z+b)
+        for x,z,dx,dz in boundary_faces(maze):
+            for lo,hi,col in ((0.,.12,(.27,.16,.08)),(2.32,heights[x,z],(.48,.35,.22))):
+                glColor3f(*col)
+                for u,y in ((-.5,lo),(.5,lo),(.5,hi),(-.5,hi)):
+                    glVertex3f(x+dx*.50-dz*u,y,z+dz*.50+dx*u)
+            # Close the lateral bookcase recess at both ends.
+            glColor3f(.30,.18,.10)
+            for u in (-.5,.5):
+                for depth,y in ((.50,.12),(.63,.12),(.63,2.32),(.50,2.32)):
+                    glVertex3f(x+dx*depth-dz*u,y,z+dz*depth+dx*u)
+        glEnd()
+        self.draw_ceiling_steps(heights,(.39,.28,.17))
+        for x,z,dx,dz in detailed_faces(maze,seed):
+            def panel(u,y,w,h,depth,color,offset=.53):
+                self.box((x+dx*offset-dz*u,y,z+dz*offset+dx*u),
+                         (depth if dx else w,h,w if dx else depth),color)
+            for y in (.16,.58,1.0,1.42,1.84,2.26):
+                panel(0.,y,.96,.036,.058,(.39,.23,.11))
+            for u in (-.46,.46):
+                panel(u,1.23,.055,2.18,.06,(.35,.20,.10))
+            # Representative near-entrance shelves get real raised spines.
+            if case_kind(x,z,dx,dz,seed)%4==0 or abs(x-1)+abs(z-1)<=2:
+                for u,y,w,h,col in books(x,z,dx,dz,seed):
+                    panel(u,y,w,h,.036,col,.57)
+        # Wide reading bays have taller ceilings and suspended brass fixtures.
+        for (x,z),h in heights.items():
+            if (x+2*z)%5!=1:continue
+            if h>LIB_CEILING:
+                self.box((x,h-.22,z),(.035,.44,.035),(.43,.29,.11))
+                self.box((x,h-.47,z),(.55,.09,.34),(.48,.32,.14))
+                self.box((x,h-.52,z),(.46,.024,.26),(1.,.85,.55))
+            else:
+                self.box((x,h-.035,z),(.46,.055,.30),(.46,.29,.12))
+                self.box((x,h-.07,z),(.37,.025,.23),(1.,.89,.67))
+        x,z=end
+        self.box((x,.012,z),(.56,.024,.56),(.68,.51,.24))
+        glColor3f(1,1,1)
+
     def draw_bamboo(self,maze,end,seed):
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.bamboo_textures['ground'])
@@ -1787,7 +1863,7 @@ class Renderer:
         if self.theme_name in ('poolrooms','swamp') and self.pool_reflections:
             reflected=self.render_pool_reflection(atmosphere,plane=SWAMP_WATER if self.theme_name=='swamp' else WATER)
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
-        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit','grandhotel'):
+        if self.theme_name not in ('backrooms','poolrooms','hotel','mall','tower','transit','grandhotel','library'):
             self.sky(atmosphere)
         glMatrixMode(GL_PROJECTION)
         glLoadMatrixf(self.camera.get_projection_matrix().flatten("F"))
@@ -1859,6 +1935,8 @@ class Renderer:
             glDeleteTextures(list(self.desert_textures.values()))
         if self.swamp_textures:
             glDeleteTextures(list(self.swamp_textures.values()))
+        if self.library_textures:
+            glDeleteTextures(list(self.library_textures.values()))
         if self.bamboo_textures:
             glDeleteTextures(list(self.bamboo_textures.values()))
         if self.alpine_textures:

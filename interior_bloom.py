@@ -4,7 +4,7 @@ from OpenGL.GL import *
 from shaders import create_shader_program
 
 ROOT=Path(__file__).resolve().parent
-STRENGTH={"backrooms":.19,"hotel":.16,"mall":.14,"poolrooms":.15,"tower":.17,"observatory":.12,"transit":.16,"grandhotel":.16}
+STRENGTH={"backrooms":.19,"hotel":.16,"mall":.14,"poolrooms":.15,"tower":.17,"observatory":.12,"transit":.16,"grandhotel":.16,"library":.16}
 
 
 class InteriorBloom:
