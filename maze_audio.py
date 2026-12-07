@@ -33,6 +33,7 @@ CUES = {
     "tower_bed": (24,24,2,True,"Empty concrete stairwell and service corridors, soft distant air movement, subtle hollow reverberation, seamless quiet ambience, no speech or music"),
     "transit_bed": (24,24,2,True,"Deserted underground railway station, distant ventilation and quiet mechanical reverberation, no voices, announcements or music, seamless ambient room tone"),
     "grandhotel_bed": (24,24,2,True,"Empty grand hotel corridors and stairwell, soft distant ventilation, quiet warm reverberation, seamless room tone, no music or speech"),
+    "jungle_bed": (24,24,2,True,"Humid tropical forest trail, subtle insects, soft distant birds, occasional leaves moving in light wind, seamless natural ambience, no voices or music"),
 }
 
 def digest(path):

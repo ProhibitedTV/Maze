@@ -15,6 +15,7 @@ from contact_shadows import ContactShadows,INTERIORS
 from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
+from jungle import (boundary_faces,region as jungle_region,edge_height,plan_plants,fern_mesh,canopy_mesh,trail_pixels,foliage_pixels,bark_pixels)
 from outdoor_materials import wall_light,masonry_pixels
 from environment_zones import zone,tint,ceiling_heights,ceiling_steps,zone_index,textile_variant
 from light_shafts import LightShafts
@@ -37,6 +38,7 @@ THEMES = {
     'twilight': {'floor': ((.12,.16,.19),(.17,.21,.24)), 'wall': (.71,.79,.93), 'fog': (.16,.20,.28), 'sky': .63},
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
+    'jungle': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.27,.37,.29), 'sky': .88},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
     'transit': {'floor': ((.48,.49,.47),(.48,.49,.47)), 'wall': (1.,1.,1.), 'fog': (.17,.23,.25), 'sky': 0.},
     'grandhotel': {'floor': ((.35,.12,.14),(.35,.12,.14)), 'wall': (1.,1.,1.), 'fog': (.25,.18,.14), 'sky': 0.},
@@ -80,6 +82,7 @@ class Renderer:
         self.camera = camera
         self.environment_detail=environment_detail
         self.environment_skies={}
+        self.jungle_textures={}
         self.environment_seed=0
         self.width,self.height=width,height
         self.pool_reflections=pool_reflections
@@ -163,7 +166,7 @@ class Renderer:
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
         texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
-        if self.environment_detail and self.theme_name in SKIES:
+        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name=='jungle':
             if self.theme_name not in self.environment_skies:
                 tex=texture_from_pixels(panorama(self.theme_name))
                 glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
@@ -171,7 +174,7 @@ class Renderer:
             texture=self.environment_skies[self.theme_name]
         glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if self.environment_detail and self.theme_name in SKIES else self.theme["sky"])*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name=='jungle' else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -197,7 +200,14 @@ class Renderer:
         if self.theme_name=='poolrooms':
             self.build_pool_water(maze)
             self.build_caustics(maze)
+        if self.theme_name=='jungle' and not self.jungle_textures:
+            self.jungle_textures={name:texture_from_pixels(fn()) for name,fn in (('trail',trail_pixels),('foliage',foliage_pixels),('bark',bark_pixels))}
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='jungle':
+            self.draw_jungle(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='transit':
             self.draw_transit(maze,end)
             self.draw_relics(relics or {})
@@ -1096,6 +1106,73 @@ class Renderer:
             glEnd()
         glColor3f(1,1,1)
 
+    def draw_jungle(self,maze,end,seed):
+        # The trail floor is continuous and dirt-textured. Solid cells have
+        # darker leaf-litter ground instead of architectural wall blocks.
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.jungle_textures['trail'])
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                tint=((.91,.88,.71),(.73,.83,.72),(1.,.94,.77))[jungle_region(x,z,seed)]
+                glColor3f(*(v*(.56 if solid else 1.) for v in tint))
+                for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glTexCoord2f(x+a,z+b)
+                    glVertex3f(x+a,0.,z+b)
+        glEnd()
+        # Full inexpensive coverage on every trail boundary, shaped as
+        # uneven vegetation banks with angled leaf-textured surfaces.
+        glBindTexture(GL_TEXTURE_2D,self.jungle_textures['foliage'])
+        glBegin(GL_QUADS)
+        for x,z,dx,dz in boundary_faces(maze):
+            height=edge_height(x,z,dx,dz,seed)
+            tint=((.77,.94,.77),(.67,.87,.78),(.96,1.,.80))[jungle_region(x,z,seed)]
+            for i in range(3):
+                a=-.5+i/3
+                b=a+1/3
+                for u,t,v in ((a,0,0),(b,0,0),(b,1,1),(a,1,1)):
+                    top=height*(.91+.09*math.cos((u+.5)*math.tau))
+                    depth=.52+.055*math.sin((u+.5)*math.tau)**2+.16*t
+                    glColor3f(*(c*(.61+.39*t) for c in tint))
+                    glTexCoord2f(u+.5,v*1.3)
+                    glVertex3f(x+dx*depth-dz*u,top*t,z+dz*depth+dx*u)
+        glEnd()
+        ferns,trees=plan_plants(maze,seed)
+        glBindTexture(GL_TEXTURE_2D,self.jungle_textures['bark'])
+        glBegin(GL_QUADS)
+        for tree in trees:
+            for i in range(9):
+                a,b=i*math.tau/9,(i+1)*math.tau/9
+                glColor3f(*((.70+.19*math.cos(a-.8),)*3))
+                for angle,y,r,u in ((a,0,tree.radius,i/9),(b,0,tree.radius,(i+1)/9),
+                                    (b,tree.height,tree.radius*.58,(i+1)/9),(a,tree.height,tree.radius*.58,i/9)):
+                    glTexCoord2f(u,y*.7)
+                    glVertex3f(tree.x+r*math.cos(angle),y,tree.z+r*math.sin(angle))
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_TRIANGLES)
+        for plant in ferns:
+            for color,tri in fern_mesh(plant):
+                glColor3f(*color)
+                for point in tri:
+                    glVertex3f(*point)
+        for tree in trees:
+            for color,tri in canopy_mesh(tree):
+                glColor3f(*color)
+                for point in tri:
+                    glVertex3f(*point)
+        glEnd()
+        # An engraved low-profile mossy waypoint; no new collision body.
+        x,z=end
+        glBegin(GL_TRIANGLES)
+        for i in range(12):
+            a,b=i*math.tau/12,(i+1)*math.tau/12
+            glColor3f(.44,.61,.30)
+            for point in ((x,.009,z),(x+.31*math.cos(a),.009,z+.31*math.sin(a)),(x+.31*math.cos(b),.009,z+.31*math.sin(b))):
+                glVertex3f(*point)
+        glEnd()
+        glColor3f(1,1,1)
+
     def draw_outdoor_coping(self,maze):
         # Cap existing solid cells; trim lies within the original wall footprint.
         # No new collision geometry or additional walking obstacles.
@@ -1440,6 +1517,8 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
 
     def close(self):
+        if self.jungle_textures:
+            glDeleteTextures(list(self.jungle_textures.values()))
         if self.environment_skies:
             glDeleteTextures(list(self.environment_skies.values()))
         if self.textile_variants:
