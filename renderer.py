@@ -1387,6 +1387,15 @@ class Renderer:
                     if w>.048 and int(abs(u)*698+x+z)%3!=0:
                         for offset in (-.33,.28):
                             panel(u,y+h*offset,w*.73,.009,.004,(.47,.32,.15),setback-.022)
+        # A diffuser is a luminous surface, not a conventionally shaded box.
+        # Keep its existing dimensions and fog/depth behavior. Only the visible
+        # underside is near-white so bloom stays localized to the actual lamps.
+        def diffuser(x,y,z,width,depth):
+            glColor3f(1.,.96,.84)
+            glBegin(GL_QUADS)
+            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                glVertex3f(x+a*width,y,z+b*depth)
+            glEnd()
         # Wide reading bays have taller ceilings and suspended brass fixtures.
         for (x,z),h in fixtures.items():
             bay=h>LIB_CEILING
@@ -1398,9 +1407,11 @@ class Renderer:
                 self.box((x,h-.506,z),(.468,.024,.258),(1.,.84,.53))
                 for dx in (-.193,.193):
                     self.box((x+dx,h-.52,z),(.013,.011,.259),(.54,.36,.15))
+                diffuser(x,h-.5185,z,.468,.258)
             else:
                 self.box((x,h-.035,z),(.46,.055,.30),(.46,.29,.12))
                 self.box((x,h-.07,z),(.37,.025,.23),(1.,.89,.67))
+                diffuser(x,h-.083,z,.37,.23)
         x,z=end
         self.box((x,.012,z),(.56,.024,.56),(.68,.51,.24))
         glColor3f(1,1,1)

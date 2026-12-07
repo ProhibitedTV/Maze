@@ -9,6 +9,7 @@ from camera import Camera
 from renderer import Renderer
 from main import restart_maze
 from atmosphere import Atmosphere
+from library_world import ceiling_plan,fixture_cells,CEILING
 
 pygame.display.init()
 pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
@@ -19,8 +20,9 @@ camera=Camera()
 camera.aspect_ratio=1280/720
 renderer=Renderer(camera,1280,720,theme="library")
 def capture(name,tour,tilt=0.):
-    camera.follow(tour.position,tour.yaw)
-    camera.look_at[1]+=tilt
+    if tour is not None:
+        camera.follow(tour.position,tour.yaw)
+        camera.look_at[1]+=tilt
     renderer.render(atmosphere=Atmosphere("library",95).sample())
     glFinish()
     assert glGetError()==GL_NO_ERROR
@@ -66,6 +68,29 @@ try:
     assert renderer.bloom.program and not renderer.bloom.failed
     print("MAZE LIBRARY: matched contact pixels",int(np.count_nonzero(darkening>1)),
           "bloom changed pixels",int(np.count_nonzero(np.abs(full-contact).mean(axis=2)>1)))
+    # Aim at a real low-ceiling fixture from an adjacent walkable cell.
+    # This is a diagnostic upward view, not a change to the autonomous camera.
+    heights=ceiling_plan(maze)
+    fixtures=fixture_cells(heights)
+    views=[(x,z,nx,nz) for (x,z),h in fixtures.items() if h==CEILING
+           for nx,nz in ((x+1,z),(x-1,z),(x,z+1),(x,z-1))
+           if (nx,nz) in heights]
+    assert views,"no reachable library fixture viewpoint"
+    x,z,nx,nz=min(views,key=lambda v:abs(v[0]-1)+abs(v[1]-1))
+    camera.position=[nx,.62,nz]
+    camera.look_at=[x,CEILING-.083,z]
+    renderer.bloom_enabled=False
+    lamp_off=capture("fixture-bloom-off",None)
+    renderer.bloom_enabled=True
+    lamp_on=capture("fixture-bloom-on",None)
+    delta=(lamp_on-lamp_off).mean(axis=2)
+    assert np.count_nonzero(delta>1)>20,"visible fixture produced no bloom"
+    assert np.min(delta)>=-1,"bloom unexpectedly darkened the fixture view"
+    # Prove the glow reaches neighboring non-bright surfaces, not only the lamp.
+    luma=lamp_off @ np.array([.2126,.7152,.0722])
+    halo=np.count_nonzero((delta>1)&(luma<.76*255))
+    assert halo>20,"no halo beyond the bright source"
+    print("MAZE LIBRARY: fixture halo pixels",int(halo))
     print("MAZE LIBRARY: native entrance, ceiling and trail captures passed")
 finally:
     renderer.close()
