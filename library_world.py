@@ -17,6 +17,43 @@ def ceiling_plan(maze):
     return {(x,z):TALL_CEILING if sum(not maze[z+dz][x+dx] for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)))>=3 else CEILING
             for z,row in enumerate(maze) for x,v in enumerate(row) if not v}
 
+VAULT_RISE=.32
+MAX_VAULTS=192
+VAULT_STEPS=8
+
+def vault_cells(heights):
+    """Bounded tall-bay detail, nearest the entrance first."""
+    cells=[p for p,h in heights.items() if h==TALL_CEILING]
+    cells.sort(key=lambda p:(abs(p[0]-1)+abs(p[1]-1),p[1],p[0]))
+    return frozenset(cells[:MAX_VAULTS])
+
+def vault_height(u,v):
+    """Square domical vault; every edge meets the original flat spring line."""
+    return TALL_CEILING+VAULT_RISE*(1.-(2.*max(abs(u),abs(v)))**2)
+
+def vault_quads(x,z):
+    """Static curved plaster panels and diagonal timber ribs, in local cell bounds."""
+    def point(u,v,offset=0.):
+        return x+u,vault_height(u,v)-offset,z+v
+    steps=VAULT_STEPS
+    for i in range(steps):
+        u=-.5+i/steps
+        for j in range(steps):
+            v=-.5+j/steps
+            corners=((u,v),(u+1/steps,v),(u+1/steps,v+1/steps),(u,v+1/steps))
+            # Slightly darker spring lines and warmer crown; no extra light pass.
+            shade=.80+.20*(vault_height(u+.5/steps,v+.5/steps)-TALL_CEILING)/VAULT_RISE
+            yield (.70*shade,.61*shade,.48*shade),tuple(point(a,b) for a,b in corners)
+    for sign in (-1,1):
+        for i in range(steps):
+            a=-.5+i/steps
+            b=-.5+(i+1)/steps
+            # Narrow tapered ribbons stay inside the cell even at corners.
+            wa=min(.034,.5-abs(a))
+            wb=min(.034,.5-abs(b))
+            corners=((a,sign*a-wa),(b,sign*b-wb),(b,sign*b+wb),(a,sign*a+wa))
+            yield (.39,.24,.12),tuple(point(u,v,.022) for u,v in corners)
+
 def fixture_cells(heights):
     """Use the same deterministic locations for fixtures and their baked pools."""
     return {(x,z):h for (x,z),h in heights.items()
