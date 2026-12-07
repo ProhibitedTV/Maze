@@ -9,6 +9,7 @@ uniform vec3 eyePosition;
 uniform float offset;
 uniform float fogDensity;
 uniform vec3 fogColor;
+uniform vec3 waterTint;
 const float TAU=6.28318530718;
 void main(){
     vec2 p=world.xz;
@@ -21,7 +22,7 @@ void main(){
     vec2 uv=clamp(gl_FragCoord.xy/screenSize+slope*.38,vec2(.002),vec2(.998));
     vec3 reflected=texture(reflectionTex,uv).rgb;
     vec3 ripple=texture(rippleTex,p*.75+vec2(offset,-offset)).rgb;
-    vec3 tint=mix(vec3(.12,.43,.45),ripple,.40);
+    vec3 tint=mix(waterTint,ripple,.40);
     vec3 water=mix(tint,reflected,fresnel);
     float fog=exp(-pow(fogDensity*eyeDepth,2.0));
     FragColor=vec4(mix(fogColor,water,fog),mix(.30,.88,fresnel));

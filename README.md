@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine → Cypress Swamp with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -201,3 +201,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Alpine wilderness
 
 `--theme alpine` adds snowy connected trails, shared-corner snowbanks, granite outcrops, snow-covered conifers and three distant mountain ridges in a spherical winter sky. Up to 144 pines and 160 boulders; low boughs stay inside solid cells and higher boughs clear 1.85 m of headroom. Includes dynamic haze, voting, Above the Treeline achievement, benchmark and optional winter ambience. Earth footsteps are reused until snow recordings exist; no snow physics or photographed mountains.
+
+### Cypress swamp
+
+`--theme swamp` replaces the solid-cell walls with dark shallow water and dry continuous wooden boardwalks along the connected maze graph. Original wood planks, supporting posts, tapered cypress trunks, buttress roots, high hanging moss, reeds, and a muted wetland panorama create a distinct outdoor world. The existing half-resolution planar reflection pass now supports the swamp plane, mirrored sky, dark water tint and animated ripples; `--no-pool-reflections` also disables swamp reflections. The texture-only fallback remains available. No swimming, collision changes or transparent foliage. Up to 144 trees and 520 reed clusters. Includes Through the Wetlands milestone, audience voting, benchmark, optional reviewed wood steps and swamp ambience. No audio clips are generated automatically.
