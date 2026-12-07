@@ -88,6 +88,7 @@ class Archive:
             ("Deep canopy",worlds["jungle"],1),
             ("Among giants",worlds["redwood"],1),
             ("Beyond the dunes",worlds["desert"],1),
+            ("Above the treeline",worlds["alpine"],1),
             ("Long way home",distance,1000),
         ]
         return {"sessions":runs,"chapters":chapters,"cleared":cleared,"relic_visits":relics,

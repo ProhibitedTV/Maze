@@ -16,6 +16,7 @@ from interior_bloom import InteriorBloom
 from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
+from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
 from jungle import (boundary_faces,region as jungle_region,edge_height,plan_plants,fern_mesh,canopy_mesh,trail_pixels,foliage_pixels,bark_pixels)
 from outdoor_materials import wall_light,masonry_pixels
@@ -41,6 +42,7 @@ THEMES = {
     'sanctuary': {'floor': ((.18,.14,.105),(.24,.20,.15)), 'wall': (.91,.77,.58), 'fog': (.24,.17,.12), 'sky': .78},
     'backrooms': {'floor': ((.65,.60,.46),(.65,.60,.46)), 'wall': (1.,1.,1.), 'fog': (.35,.32,.22), 'sky': 0.},
     'desert': {'floor': ((.90,.78,.58),(.90,.78,.58)), 'wall': (1.,1.,1.), 'fog': (.64,.49,.35), 'sky': .94},
+    'alpine': {'floor': ((.90,.92,.96),(.90,.92,.96)), 'wall': (1.,1.,1.), 'fog': (.59,.68,.77), 'sky': 1.},
     'redwood': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.38,.43,.39), 'sky': .88},
     'jungle': {'floor': ((.77,.78,.65),(.77,.78,.65)), 'wall': (1.,1.,1.), 'fog': (.27,.37,.29), 'sky': .88},
     'overgrowth': {'floor': ((.43,.48,.34),(.48,.53,.38)), 'wall': (.93,1.,.88), 'fog': (.35,.43,.32), 'sky': .88},
@@ -88,6 +90,7 @@ class Renderer:
         self.environment_skies={}
         self.jungle_textures={}
         self.redwood_textures={}
+        self.alpine_textures={}
         self.desert_textures={}
         self.environment_seed=0
         self.width,self.height=width,height
@@ -172,15 +175,15 @@ class Renderer:
                            self.camera.get_view_matrix_without_translation().flatten("F"))
         glActiveTexture(GL_TEXTURE0)
         texture=self.astral_sky if self.theme_name=='observatory' else self.skybox_texture
-        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert'):
+        if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine'):
             if self.theme_name not in self.environment_skies:
-                tex=texture_from_pixels(panorama(self.theme_name))
+                tex=texture_from_pixels(mountain_panorama() if self.theme_name=='alpine' else panorama(self.theme_name))
                 glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE)
                 self.environment_skies[self.theme_name]=tex
             texture=self.environment_skies[self.theme_name]
         glBindTexture(GL_TEXTURE_2D,texture)
         glUniform1i(glGetUniformLocation(self.program,"equirectangularMap"),0)
-        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert') else self.theme["sky"])*atmosphere.sky_multiplier))
+        glUniform1f(glGetUniformLocation(self.program,"brightness"),min(1.0,(1. if (self.environment_detail and self.theme_name in SKIES) or self.theme_name in ('jungle','redwood','desert','alpine') else self.theme["sky"])*atmosphere.sky_multiplier))
         glBindVertexArray(self.vao)
         glDrawArrays(GL_TRIANGLES,0,36)
         glBindVertexArray(0)
@@ -212,7 +215,14 @@ class Renderer:
             self.redwood_textures={name:texture_from_pixels(fn()) for name,fn in (('trail',forest_floor_pixels),('foliage',foliage_pixels),('bark',redwood_bark_pixels))}
         if self.theme_name=='desert' and not self.desert_textures:
             self.desert_textures={name:texture_from_pixels(fn()) for name,fn in (('rock',sandstone_pixels),('sand',sand_pixels))}
+        if self.theme_name=='alpine' and not self.alpine_textures:
+            self.alpine_textures={name:texture_from_pixels(fn()) for name,fn in (('snow',snow_pixels),('granite',granite_pixels),('bark',redwood_bark_pixels))}
         glNewList(self.display_list,GL_COMPILE)
+        if self.theme_name=='alpine':
+            self.draw_alpine(maze,end,seed)
+            self.draw_relics(relics or {})
+            glEndList()
+            return
         if self.theme_name=='desert':
             self.draw_desert(maze,end,seed)
             self.draw_relics(relics or {})
@@ -1186,6 +1196,75 @@ class Renderer:
         self.box((x,.012,z),(.56,.024,.56),(.68,.43,.24))
         glColor3f(1,1,1)
 
+    def draw_alpine(self,maze,end,seed):
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D,self.alpine_textures['snow'])
+        glBegin(GL_QUADS)
+        for z,row in enumerate(maze):
+            for x,solid in enumerate(row):
+                if solid:continue
+                tone=(.92,.82,.97)[jungle_region(x,z,seed)]
+                glColor3f(tone*.96,tone,tone)
+                for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
+                    glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+        glEnd()
+        glBegin(GL_QUADS)
+        for dx,dz,quad in bank_faces(maze,seed):
+            for x,y,z in quad:
+                tone=(.76 if dx else .87)*(.82+.18*min(1.,y))
+                glColor3f(tone*.94,tone,tone)
+                glTexCoord2f((z if dx else x)*.8,y*.9);glVertex3f(x,y,z)
+        glEnd()
+        glColor3f(.98,.99,1.)
+        glBegin(GL_TRIANGLES)
+        for tri in bank_caps(maze,seed):
+            for x,y,z in tri:
+                glTexCoord2f(x,z);glVertex3f(x,y,z)
+        glEnd()
+        # Weathered exposed granite with a snow cap, wholly inside solid cells.
+        glBindTexture(GL_TEXTURE_2D,self.alpine_textures['granite'])
+        glBegin(GL_QUADS)
+        for x,z,y,r,h in boulders(maze,seed):
+            for i in range(7):
+                a,b=i*math.tau/7,(i+1)*math.tau/7
+                shade=.72+.18*math.cos(a-.9)
+                glColor3f(shade,shade,shade)
+                for angle,t,u in ((a,0,i/7),(b,0,(i+1)/7),(b,1,(i+1)/7),(a,1,i/7)):
+                    radius=r*(1-.38*t)
+                    glTexCoord2f(u,t);glVertex3f(x+radius*math.cos(angle),y+h*t,z+radius*math.sin(angle))
+        glEnd()
+        glBindTexture(GL_TEXTURE_2D,self.alpine_textures['snow'])
+        glBegin(GL_TRIANGLES)
+        for x,z,y,r,h in boulders(maze,seed):
+            for i in range(7):
+                a,b=i*math.tau/7,(i+1)*math.tau/7
+                glColor3f(.94,.97,1.)
+                for p in ((x,y+h+.10,z),(x+r*.62*math.cos(a),y+h,z+r*.62*math.sin(a)),(x+r*.62*math.cos(b),y+h,z+r*.62*math.sin(b))):
+                    glTexCoord2f(p[0],p[2]);glVertex3f(*p)
+        glEnd()
+        trees=tuple(plan_pines(maze,seed))
+        glBindTexture(GL_TEXTURE_2D,self.alpine_textures['bark'])
+        glBegin(GL_QUADS)
+        for tree in trees:
+            for i in range(8):
+                a,b=i*math.tau/8,(i+1)*math.tau/8
+                tone=.55+.18*math.cos(a-.9)
+                glColor3f(tone,tone,tone)
+                for angle,t,u in ((a,0,i/8),(b,0,(i+1)/8),(b,1,(i+1)/8),(a,1,i/8)):
+                    rr=.085*(1-.65*t)
+                    glTexCoord2f(u,t*2);glVertex3f(tree.x+rr*math.cos(angle),tree.base+tree.height*t,tree.z+rr*math.sin(angle))
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+        glBegin(GL_TRIANGLES)
+        for tree in trees:
+            for color,tri in pine_mesh(tree):
+                glColor3f(*color)
+                for p in tri:glVertex3f(*p)
+        glEnd()
+        x,z=end
+        self.box((x,.014,z),(.56,.028,.56),(.46,.57,.65))
+        glColor3f(1,1,1)
+
     def draw_redwood(self,maze,end,seed):
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.redwood_textures['trail'])
@@ -1651,6 +1730,8 @@ class Renderer:
     def close(self):
         if self.desert_textures:
             glDeleteTextures(list(self.desert_textures.values()))
+        if self.alpine_textures:
+            glDeleteTextures(list(self.alpine_textures.values()))
         if self.redwood_textures:
             glDeleteTextures(list(self.redwood_textures.values()))
         if self.jungle_textures:

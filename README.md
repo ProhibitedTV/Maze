@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Desert → Alpine with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -197,3 +197,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Desert canyons
 
 `--theme desert` is an open-air sandstone trail maze with warm dusty sand, stratified rock faces, irregular shared-corner cliff tops, bounded tapered spires, connected glades and an original golden desert panorama. Solid cells define the canyon walls; rock caps share corners and all spires remain inside solid cells. No new collision mechanism or transparent geometry. A distinct atmospheric profile, earth footsteps, optional reviewed desert ambience, Beyond the Dunes milestone, audience voting and benchmark are integrated. Original stylized geology, not a terrain scan.
+
+### Alpine wilderness
+
+`--theme alpine` adds snowy connected trails, shared-corner snowbanks, granite outcrops, snow-covered conifers and three distant mountain ridges in a spherical winter sky. Up to 144 pines and 160 boulders; low boughs stay inside solid cells and higher boughs clear 1.85 m of headroom. Includes dynamic haze, voting, Above the Treeline achievement, benchmark and optional winter ambience. Earth footsteps are reused until snow recordings exist; no snow physics or photographed mountains.
