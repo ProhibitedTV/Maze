@@ -129,7 +129,7 @@ class Soundscape:
         if walking:
             side=self.clock.advance(distance)
             if side and self.theme!="poolrooms":
-                surface={"backrooms":"carpet","hotel":"carpet","grandhotel":"carpet","overgrowth":"earth","jungle":"earth","redwood":"earth","alpine":"earth"}.get(self.theme,"stone")
+                surface={"backrooms":"carpet","hotel":"carpet","grandhotel":"carpet","overgrowth":"earth","jungle":"earth","redwood":"earth","desert":"earth","alpine":"earth"}.get(self.theme,"stone")
                 cue=self.sounds.get(surface+"_"+side)
                 if cue is not None:
                     self.step.play(cue)

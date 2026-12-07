@@ -24,7 +24,7 @@ def _noise(x,y,z,scale,seed):
     return out
 
 def panorama(theme,width=2048,height=1024):
-    if theme not in SKIES+('jungle','redwood') or width<64 or height<32:
+    if theme not in SKIES+('jungle','redwood','desert') or width<64 or height<32:
         raise ValueError("unsupported panorama")
     lon=(np.arange(width,dtype=np.float32)/width-.5)*math.tau
     lat=(np.arange(height,dtype=np.float32)/(height-1)-.5)*math.pi
@@ -32,7 +32,7 @@ def panorama(theme,width=2048,height=1024):
     z=np.cos(lat)[:,None]*np.sin(lon)[None,:]
     y=np.broadcast_to(np.sin(lat)[:,None],x.shape)
     up=_smooth(-.06,.87,y)
-    index=(SKIES+('jungle','redwood')).index(theme)
+    index=(SKIES+('jungle','redwood','desert')).index(theme)
     seed=4100+index*100
     # Separate horizons and zeniths establish each world's own time of day.
     horizon,zenith,ground,cloud_dark,cloud_light=(
@@ -41,7 +41,8 @@ def panorama(theme,width=2048,height=1024):
         ((178,192,183),(78,123,145),(51,74,63),(92,117,122),(226,235,218)),
         ((24,32,62),(5,10,29),(9,13,30),(13,22,52),(80,89,134)),
         ((201,218,174),(99,161,188),(38,70,43),(108,146,137),(246,242,208)),
-        ((198,204,186),(111,142,157),(60,75,61),(111,128,128),(224,226,206))
+        ((198,204,186),(111,142,157),(60,75,61),(111,128,128),(224,226,206)),
+        ((249,189,121),(78,130,188),(147,99,59),(174,122,106),(255,224,177))
     )[index]
     pix=np.asarray(horizon,dtype=np.float32)[None,None,:]*(1-up[:,:,None])+np.asarray(zenith,dtype=np.float32)[None,None,:]*up[:,:,None]
     n=sum(w*_noise(x,y,z,s,seed+s) for s,w in ((3,.52),(7,.25),(15,.14),(31,.06),(63,.03)))
@@ -59,12 +60,12 @@ def panorama(theme,width=2048,height=1024):
     # Soft atmospheric aureole and a small directional disc. Overcast has
     # only a broad, diffuse bright patch; the observatory has no daylight.
     if theme!="observatory":
-        az,alt=((-1.1,.35),(-1.25,.13),(.9,.57),(0.,0.),(.55,.82),(-.65,.42))[index]
+        az,alt=((-1.1,.35),(-1.25,.13),(.9,.57),(0.,0.),(.55,.82),(-.65,.42),(-1.1,.20))[index]
         dot=np.clip(x*math.cos(alt)*math.cos(az)+y*math.sin(alt)+z*math.cos(alt)*math.sin(az),-1,1)
         angle=np.arccos(dot)
         glow=np.exp(-(angle/(.23 if theme in ("overgrowth","jungle","redwood") else .19))**2)
         disk=_smooth(.024,.016,angle) if theme not in ("overgrowth","jungle","redwood") else 0.
-        pix+=glow[:,:,None]*np.array((26,31,49) if theme=="twilight" else (72,41,17) if theme=="sanctuary" else (35,39,29))
+        pix+=glow[:,:,None]*np.array((26,31,49) if theme=="twilight" else (72,41,17) if theme in ("sanctuary","desert") else (35,39,29))
         if theme not in ("overgrowth","jungle","redwood"):
             c=np.array((217,226,246) if theme=="twilight" else (255,244,196))
             pix=pix*(1-disk[:,:,None])+c*disk[:,:,None]

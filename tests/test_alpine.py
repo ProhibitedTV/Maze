@@ -60,7 +60,7 @@ class AlpineTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"alpine"),"alpine")
         self.assertEqual(j.advance(True,False),"classic")
-        p=WorldPoll();p.begin("redwood",1)
+        p=WorldPoll();p.begin("desert",1)
         self.assertIn("alpine",p.options)
         maze,tour=restart_maze(9,9,95,"direct","alpine")
         e=Expedition();e.begin(maze,tour,"alpine",95)

@@ -42,6 +42,7 @@ class PoolroomsTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False),"grandhotel")
         self.assertEqual(j.advance(True,False),"jungle")
         self.assertEqual(j.advance(True,False),"redwood")
+        self.assertEqual(j.advance(True,False),"desert")
         self.assertEqual(j.advance(True,False),"alpine")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll()

@@ -62,6 +62,7 @@ class JungleTests(unittest.TestCase):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"jungle"),"jungle")
         self.assertEqual(j.advance(True,False),"redwood")
+        self.assertEqual(j.advance(True,False),"desert")
         self.assertEqual(j.advance(True,False),"alpine")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("grandhotel",1)
