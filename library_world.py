@@ -1,0 +1,128 @@
+"""Original endless library: wall-recessed bookcases, warm wood and reading bays."""
+import math
+import random
+import numpy as np
+from jungle import boundary_faces,region
+
+CEILING=2.65
+TALL_CEILING=3.45
+MAX_DETAIL=420
+CASE_VARIANTS=8
+CASE_TILE=256
+CASE_PAD=4
+SHELF_LEVELS=(.19,.61,1.03,1.45,1.87,2.29)
+COLORS=((.36,.13,.10),(.19,.29,.20),(.19,.23,.33),(.49,.35,.17),(.36,.27,.23),(.25,.20,.29))
+
+def ceiling_plan(maze):
+    return {(x,z):TALL_CEILING if sum(not maze[z+dz][x+dx] for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)))>=3 else CEILING
+            for z,row in enumerate(maze) for x,v in enumerate(row) if not v}
+
+def fixture_cells(heights):
+    """Use the same deterministic locations for fixtures and their baked pools."""
+    return {(x,z):h for (x,z),h in heights.items()
+            if (x+2*z)%5==1 or (h>CEILING and (x+z)%2==0)}
+
+
+def fixture_pool(x,z,fixtures):
+    """Continuous world-space falloff; shared tile vertices get the same light."""
+    cx,cz=round(x),round(z)
+    peak=0.
+    for lz in range(cz-1,cz+2):
+        for lx in range(cx-1,cx+2):
+            h=fixtures.get((lx,lz))
+            if h is None:
+                continue
+            high=h>CEILING
+            radius=1.33 if high else 1.15
+            weight=max(0.,1.-((x-lx)**2+(z-lz)**2)/radius**2)
+            peak=max(peak,(.83 if high else 1.)*weight*weight)
+    return peak
+
+def case_kind(x,z,dx,dz,seed):
+    rng=random.Random((seed or 0)^((x*73856093+z*19349663+dx*1619+dz*3583)))
+    return rng.randrange(CASE_VARIANTS)
+
+def detailed_faces(maze,seed):
+    rng=random.Random((seed or 0)^0x4c494252)
+    faces=list(boundary_faces(maze))
+    rng.shuffle(faces)
+    faces.sort(key=lambda p:abs(p[0]-1)+abs(p[1]-1)>4)
+    return tuple(faces[:MAX_DETAIL])
+
+def books(x,z,dx,dz,seed):
+    rng=random.Random((seed or 0)^((x*73856093+z*19349663+dx*1619+dz*3583)))
+    for y in SHELF_LEVELS[:-1]:
+        u=-.40+rng.uniform(0.,.065)
+        while u<.36:
+            w=min(.40-u,rng.uniform(.029,.102))
+            h=rng.uniform(.18,.36)
+            if rng.random()<.095:
+                u+=w+.04
+                continue
+            tone=rng.uniform(.75,1.22)
+            yield u+w/2,y+h/2,w-.005,h,tuple(min(1.,c*tone) for c in rng.choice(COLORS))
+            u+=w+.008
+
+def parquet_pixels(size=256):
+    rng=np.random.default_rng(6821)
+    y,x=np.indices((size,size))
+    u=x/size*math.tau;v=y/size*math.tau
+    row=(y*8//size)
+    seam=np.minimum(y*8%size,size-1-y*8%size)
+    joint=(x*3+row*(size//2))%size
+    warp=.56*np.sin(3*u+v)+.23*np.cos(7*u-2*v)
+    grain=(6*np.sin(21*v+warp)+3*np.cos(43*v+u+2*warp)
+           +3*np.cos(9*v-.3*np.sin(2*u))+rng.normal(0,1.8,(size,size)))
+    tone=rng.uniform(-9,9,8)[row]
+    p=np.array([130.,91.,58.])+(grain+tone)[:,:,None]
+    p=np.where(((seam<5)|(joint<5))[:,:,None],p*.62,p)
+    return np.clip(p,0,255).astype(np.uint8)
+
+def case_pixels(size=CASE_TILE, variant=0):
+    """One deterministic case face: varied bindings, recessed gaps and shelf lips."""
+    rng=np.random.default_rng(6822+109*variant)
+    p=np.empty((size,size,3),dtype=float)
+    p[:]=[43,30,22]
+    for row in range(5):
+        y0=round(row*size/5)
+        y1=round((row+1)*size/5)
+        x=3+int(rng.integers(0,12))
+        while x<size-4:
+            w=int(rng.integers(7,20));w=min(w,size-4-x)
+            h=int(rng.integers(max(6,y1-y0-18),max(7,y1-y0-5)))
+            if rng.random()<.13:
+                x+=w
+                continue
+            base=np.array(COLORS[int(rng.integers(0,len(COLORS)))])*rng.uniform(190,300)
+            p[y0+4:y0+4+h,x:x+w-1]=base
+            p[y0+4:y0+4+h,x:x+1]=base*.62
+            p[y0+4:y0+4+h,x+w-2:x+w-1]=base*1.16
+            if w>=9:
+                foil=np.array([142,105,60])*rng.uniform(.68,1.24)
+                for off in ((6,h-5) if rng.random()<.52 else (h//2,h//2+2)):
+                    if 1<off<h:p[y0+4+off:y0+5+off,x+2:x+w-2]=foil
+                if h>13 and rng.random()<.25:
+                    p[y0+13:y0+17,x+2:x+w-2]=base*.57
+            x+=w+1
+        p[y0:y0+4]=[104,66,36]
+    p[:,:3]=[93,57,31];p[:,-3:]=[93,57,31]
+    p+=rng.normal(0,1.8,p.shape[:2])[:,:,None]
+    return np.clip(p,0,255).astype(np.uint8)
+
+
+def case_atlas_pixels():
+    # 4x2 atlas with replicated edges; a single texture keeps the wall batch.
+    tiles=[np.pad(case_pixels(variant=i),((CASE_PAD,CASE_PAD),(CASE_PAD,CASE_PAD),(0,0)),
+                  mode="edge") for i in range(CASE_VARIANTS)]
+    return np.concatenate([np.concatenate(tiles[i:i+4],axis=1)
+                           for i in range(0,CASE_VARIANTS,4)],axis=0)
+
+
+def case_uv(kind,u,v):
+    pitch=CASE_TILE+2*CASE_PAD
+    return ((kind%4*pitch+CASE_PAD+.5+u*(CASE_TILE-1))/(4*pitch),
+            (kind//4*pitch+CASE_PAD+.5+v*(CASE_TILE-1))/(2*pitch))
+
+
+def has_raised_books(x,z,kind):
+    return kind%4==0 or abs(x-1)+abs(z-1)<=2

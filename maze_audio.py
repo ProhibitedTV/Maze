@@ -39,6 +39,7 @@ CUES = {
     "alpine_bed": (24,24,2,True,"Quiet alpine winter trail, soft cold wind and distant conifer movement, seamless natural ambience, no voices or music"),
     "swamp_bed": (24,24,2,True,"Quiet cypress wetland, faint water movement, distant insects and frogs, natural seamless field ambience, no voices or music"),
     "bamboo_bed": (24,24,2,True,"Quiet bamboo grove with subtle leaves rustling, light breeze and soft distant birds, continuous natural ambience, no voices or music"),
+    "library_bed": (24,24,2,True,"Quiet empty old library, faint ventilation, soft distant building creaks, warm indoor room tone, no speech or music"),
     "wood_left": (2,0.45,1,False,"One soft shoe contact on weathered wooden boardwalk, isolated close Foley near start"),
     "wood_right": (2,0.45,1,False,"One soft shoe contact on wooden boardwalk, slightly different weight, isolated Foley near start"),
 }

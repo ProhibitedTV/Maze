@@ -47,6 +47,7 @@ class BambooTests(unittest.TestCase):
     def test_rotation_poll_and_clear(self):
         j=Journey("journey",True)
         self.assertEqual(j.advance(True,False,"bamboo"),"bamboo")
+        self.assertEqual(j.advance(True,False),"library")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("swamp",1)
         self.assertIn("bamboo",p.options)

@@ -4,7 +4,7 @@ from OpenGL.GL import *
 from shaders import create_shader_program
 
 ROOT=Path(__file__).resolve().parent
-INTERIORS=frozenset(("backrooms","hotel","mall","poolrooms","tower","transit","grandhotel"))
+INTERIORS=frozenset(("backrooms","hotel","mall","poolrooms","tower","transit","grandhotel","library"))
 
 
 class ContactShadows:
