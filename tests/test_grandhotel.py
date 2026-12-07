@@ -47,6 +47,7 @@ class GrandHotelTests(unittest.TestCase):
         self.assertEqual(j.advance(True,False),"desert")
         self.assertEqual(j.advance(True,False),"alpine")
         self.assertEqual(j.advance(True,False),"swamp")
+        self.assertEqual(j.advance(True,False),"bamboo")
         self.assertEqual(j.advance(True,False),"classic")
         p=WorldPoll();p.begin("transit",1)
         self.assertIn("grandhotel",p.options)
