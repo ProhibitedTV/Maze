@@ -17,7 +17,7 @@ from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
 from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_cells,plan_trees as swamp_trees,root_mesh as swamp_roots,crown_mesh as swamp_crown,reed_mesh,wood_pixels,swamp_ripples
-from library_world import CEILING as LIB_CEILING,ceiling_plan as library_ceiling,case_kind,detailed_faces,books,parquet_pixels,case_pixels
+from library_world import CEILING as LIB_CEILING,ceiling_plan as library_ceiling,case_kind,detailed_faces,books,parquet_pixels,case_atlas_pixels,case_uv,has_raised_books
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -233,7 +233,7 @@ class Renderer:
         if self.theme_name=='bamboo' and not self.bamboo_textures:
             self.bamboo_textures={name:texture_from_pixels(fn()) for name,fn in (('ground',bamboo_ground),('brush',foliage_pixels))}
         if self.theme_name=='library' and not self.library_textures:
-            self.library_textures={name:texture_from_pixels(fn()) for name,fn in (('floor',parquet_pixels),('cases',case_pixels))}
+            self.library_textures={name:texture_from_pixels(fn()) for name,fn in (('floor',parquet_pixels),('cases',case_atlas_pixels))}
         glNewList(self.display_list,GL_COMPILE)
         if self.theme_name=='library':
             self.draw_library(maze,end,seed)
@@ -1311,23 +1311,26 @@ class Renderer:
             tone=(.88,.76,.94)[jungle_region(x,z,seed)]
             glColor3f(tone,tone,tone*.91)
             for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
-                glTexCoord2f(x+a,z+b);glVertex3f(x+a,0.,z+b)
+                glTexCoord2f((x+a)*.5,(z+b)*.5);glVertex3f(x+a,0.,z+b)
         glEnd()
         # Bookshelf fronts cover every exposed wall; all book geometry is
         # recessed behind the original wall boundary, never in the route.
+        detail=detailed_faces(maze,seed)
+        raised={face for face in detail if has_raised_books(face[0],face[1],case_kind(*face,seed))}
         glBindTexture(GL_TEXTURE_2D,self.library_textures['cases'])
         glBegin(GL_QUADS)
         for x,z,dx,dz in boundary_faces(maze):
+            if (x,z,dx,dz) in raised:continue
             kind=case_kind(x,z,dx,dz,seed)
             shade=(.74 if dx else .92)*(1.-.035*(kind%3))
             for u,y,a,b in ((-.5,.12,0,0),(.5,.12,1,0),(.5,2.32,1,1),(-.5,2.32,0,1)):
                 glColor3f(shade,shade,shade*.86)
-                glTexCoord2f(a,b);glVertex3f(x+dx*.63-dz*u,y,z+dz*.63+dx*u)
+                glTexCoord2f(*case_uv(kind,a,b));glVertex3f(x+dx*.63-dz*u,y,z+dz*.63+dx*u)
         glEnd()
         glDisable(GL_TEXTURE_2D)
         glBegin(GL_QUADS)
         for (x,z),h in heights.items():
-            glColor3f(.57,.46,.32)
+            glColor3f(*((.57,.49,.37) if h>LIB_CEILING else (.61,.54,.43)))
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
                 glVertex3f(x+a,h,z+b)
         for x,z,dx,dz in boundary_faces(maze):
@@ -1335,6 +1338,10 @@ class Renderer:
                 glColor3f(*col)
                 for u,y in ((-.5,lo),(.5,lo),(.5,hi),(-.5,hi)):
                     glVertex3f(x+dx*.50-dz*u,y,z+dz*.50+dx*u)
+            if (x,z,dx,dz) in raised:
+                glColor3f(.166,.099,.056)
+                for u,y in ((-.5,.12),(.5,.12),(.5,2.32),(-.5,2.32)):
+                    glVertex3f(x+dx*.63-dz*u,y,z+dz*.63+dx*u)
             # Seal the top and bottom of the recessed bookcase.
             glColor3f(.30,.18,.10)
             for y in (.12,2.32):
@@ -1347,25 +1354,35 @@ class Renderer:
                     glVertex3f(x+dx*depth-dz*u,y,z+dz*depth+dx*u)
         glEnd()
         self.draw_ceiling_steps(heights,(.39,.28,.17))
-        for x,z,dx,dz in detailed_faces(maze,seed):
+        for x,z,dx,dz in detail:
             def panel(u,y,w,h,depth,color,offset=.53):
                 self.box((x+dx*offset-dz*u,y,z+dz*offset+dx*u),
                          (depth if dx else w,h,w if dx else depth),color)
             for y in (.16,.58,1.0,1.42,1.84,2.26):
-                panel(0.,y,.96,.036,.058,(.39,.23,.11))
+                panel(0.,y,.96,.036,.058,(.33,.177,.085))
+                panel(0.,y+.013,.93,.011,.016,(.46,.287,.153),.514)
             for u in (-.46,.46):
                 panel(u,1.23,.055,2.18,.06,(.35,.20,.10))
             # Representative near-entrance shelves get real raised spines.
-            if case_kind(x,z,dx,dz,seed)%4==0 or abs(x-1)+abs(z-1)<=2:
+            if (x,z,dx,dz) in raised:
                 for u,y,w,h,col in books(x,z,dx,dz,seed):
-                    panel(u,y,w,h,.036,col,.57)
+                    setback=.565+.012*(int(abs(u)*790+x*3+z*5)%4)/3
+                    panel(u,y,w,h,.042,col,setback)
+                    if w>.048 and int(abs(u)*698+x+z)%3!=0:
+                        for offset in (-.33,.28):
+                            panel(u,y+h*offset,w*.73,.009,.004,(.47,.32,.15),setback-.022)
         # Wide reading bays have taller ceilings and suspended brass fixtures.
         for (x,z),h in heights.items():
-            if (x+2*z)%5!=1:continue
-            if h>LIB_CEILING:
-                self.box((x,h-.22,z),(.035,.44,.035),(.43,.29,.11))
-                self.box((x,h-.47,z),(.55,.09,.34),(.48,.32,.14))
-                self.box((x,h-.52,z),(.46,.024,.26),(1.,.85,.55))
+            bay=h>LIB_CEILING
+            if (x+2*z)%5!=1 and not (bay and (x+z)%2==0):continue
+            if bay:
+                self.box((x,h-.035,z),(.24,.07,.19),(.36,.232,.094))
+                self.box((x,h-.22,z),(.026,.39,.026),(.56,.39,.17))
+                self.box((x,h-.441,z),(.44,.052,.25),(.45,.30,.12))
+                self.box((x,h-.478,z),(.53,.036,.32),(.67,.47,.21))
+                self.box((x,h-.506,z),(.468,.024,.258),(1.,.84,.53))
+                for dx in (-.193,.193):
+                    self.box((x+dx,h-.52,z),(.013,.011,.259),(.54,.36,.15))
             else:
                 self.box((x,h-.035,z),(.46,.055,.30),(.46,.29,.12))
                 self.box((x,h-.07,z),(.37,.025,.23),(1.,.89,.67))

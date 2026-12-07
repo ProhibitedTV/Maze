@@ -1,7 +1,9 @@
 import unittest
 import numpy as np
 from main import restart_maze
-from library_world import ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,CEILING,TALL_CEILING,MAX_DETAIL
+from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
+                           case_atlas_pixels,case_uv,CASE_VARIANTS,CASE_TILE,CASE_PAD,
+                           CEILING,TALL_CEILING,MAX_DETAIL)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -33,6 +35,20 @@ class LibraryTests(unittest.TestCase):
             # Recessed panel depths must not cross the original wall plane.
             self.assertGreaterEqual(.53-.058/2,.50)
             self.assertGreaterEqual(.57-.036/2,.50)
+
+    def test_case_atlas_varies_and_uvs_stay_in_tile(self):
+        atlas=case_atlas_pixels()
+        pitch=CASE_TILE+2*CASE_PAD
+        self.assertEqual(atlas.shape,(2*pitch,4*pitch,3))
+        self.assertEqual(len({case_pixels(variant=i).tobytes() for i in range(CASE_VARIANTS)}),CASE_VARIANTS)
+        for kind in range(CASE_VARIANTS):
+            x=kind%4*pitch+CASE_PAD
+            y=kind//4*pitch+CASE_PAD
+            for corner in (0,1):
+                u,v=case_uv(kind,corner,corner)
+                self.assertEqual((int(u*atlas.shape[1]),int(v*atlas.shape[0])),
+                                 (x+corner*(CASE_TILE-1),y+corner*(CASE_TILE-1)))
+            self.assertTrue(np.array_equal(atlas[y:y+CASE_TILE,x:x+CASE_TILE],case_pixels(variant=kind)))
 
     def test_materials_rotation_and_clear(self):
         for fn in (parquet_pixels,case_pixels):
