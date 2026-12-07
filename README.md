@@ -24,7 +24,7 @@ Hosted CI runs topology, path, timing and camera checks, then renders real frame
 
 ## The endless labyrinth
 
-`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
+`--theme sanctuary` adds a warm amber palette, brass-and-stone threshold gates and an inlaid destination seal. Gates are seeded, spaced, and restricted to straight corridor cells; a checked 0.60 m central strip remains clear. `--theme journey` cycles Classic → Twilight → Sanctuary → Backrooms → Overgrowth → Poolrooms → Hotel → Mall → Tower → Transit → Grand Hotel → Jungle → Redwood Forest → Alpine with each completed maze. The destination holds for a moment, then a smooth fade to black hides the geometry swap; manual R also fades. The fixed-step frame capture mode is only available with `--frames`, for reproducible native review. These are original geometry details, not new sourced texture assets.
 
 ### The Backrooms
 
@@ -193,3 +193,7 @@ The outdoor material pass adds original blue-gray masonry in Twilight and warm s
 ### Redwood forest
 
 `--theme redwood` adds a cool misty woodland with tall tapered reddish trunks, original deeply ridged bark, needle litter, low textured brush, detailed fern margins and high irregular needle sprays. Tree heights range 5.2–9.8 m in the stylized maze scale. The connected trail and glade topology is shared with Jungle, but tall trunks and lower understory create a distinct silhouette. A separate cool forest panorama and atmosphere, Among Giants achievement, audience voting, earth footsteps and optional reviewed ambience are integrated. Up to 180 detailed trees and 420 ferns, opaque geometry, no new physics. Both forest worlds now close visible joins between vegetation banks with solid-cell foliage volumes. No botanical scans or real-scale redwood reconstruction.
+
+### Alpine wilderness
+
+`--theme alpine` adds an original snowy trail landscape: continuous shared-corner snowbanks, exposed capped granite boulders, snow-covered layered conifers and three distant mountain ridges in a seamless spherical winter sky. Connected glades share the wilderness graph. Low boughs and boulders stay within solid cells; wider boughs clear 1.85 m of headroom. Detail is capped at 144 pines and 160 boulders, with opaque static geometry. Includes dynamic haze, Above the Treeline milestone, voting, benchmark and optional reviewed winter ambience; earth footsteps are reused pending a snow recording. No snow physics or real photographed mountains.

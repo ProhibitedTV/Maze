@@ -35,6 +35,7 @@ CUES = {
     "grandhotel_bed": (24,24,2,True,"Empty grand hotel corridors and stairwell, soft distant ventilation, quiet warm reverberation, seamless room tone, no music or speech"),
     "jungle_bed": (24,24,2,True,"Humid tropical forest trail, subtle insects, soft distant birds, occasional leaves moving in light wind, seamless natural ambience, no voices or music"),
     "redwood_bed": (24,24,2,True,"Quiet coastal redwood forest, soft wind high in branches, distant woodland birds, continuous natural field ambience, no speech or music"),
+    "alpine_bed": (24,24,2,True,"Quiet alpine winter trail, soft cold wind and distant conifer movement, seamless natural ambience, no voices or music"),
 }
 
 def digest(path):
