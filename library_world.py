@@ -17,6 +17,27 @@ def ceiling_plan(maze):
     return {(x,z):TALL_CEILING if sum(not maze[z+dz][x+dx] for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)))>=3 else CEILING
             for z,row in enumerate(maze) for x,v in enumerate(row) if not v}
 
+def fixture_cells(heights):
+    """Use the same deterministic locations for fixtures and their baked pools."""
+    return {(x,z):h for (x,z),h in heights.items()
+            if (x+2*z)%5==1 or (h>CEILING and (x+z)%2==0)}
+
+
+def fixture_pool(x,z,fixtures):
+    """Continuous world-space falloff; shared tile vertices get the same light."""
+    cx,cz=round(x),round(z)
+    peak=0.
+    for lz in range(cz-1,cz+2):
+        for lx in range(cx-1,cx+2):
+            h=fixtures.get((lx,lz))
+            if h is None:
+                continue
+            high=h>CEILING
+            radius=1.33 if high else 1.15
+            weight=max(0.,1.-((x-lx)**2+(z-lz)**2)/radius**2)
+            peak=max(peak,(.83 if high else 1.)*weight*weight)
+    return peak
+
 def case_kind(x,z,dx,dz,seed):
     rng=random.Random((seed or 0)^((x*73856093+z*19349663+dx*1619+dz*3583)))
     return rng.randrange(CASE_VARIANTS)

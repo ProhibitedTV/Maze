@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
-                           case_atlas_pixels,case_uv,CASE_VARIANTS,CASE_TILE,CASE_PAD,
+                           case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
                            CEILING,TALL_CEILING,MAX_DETAIL)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
@@ -11,6 +11,16 @@ from audience import WorldPoll
 from expedition import Expedition
 
 class LibraryTests(unittest.TestCase):
+    def test_fixture_pools_are_local_smooth_and_deterministic(self):
+        fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
+        self.assertEqual(fixtures,{(1,0):CEILING,(3,3):TALL_CEILING})
+        self.assertEqual(fixture_pool(1,0,fixtures),1.)
+        self.assertEqual(fixture_pool(3,3,fixtures),.83)
+        self.assertEqual(fixture_pool(5,5,fixtures),0.)
+        self.assertGreater(fixture_pool(1.5,0,fixtures),fixture_pool(2,0,fixtures))
+        self.assertAlmostEqual(fixture_pool(1.5-1e-6,0,fixtures),
+                               fixture_pool(1.5+1e-6,0,fixtures),places=5)
+
     def test_navigation_and_recessed_shelves(self):
         for w,h in ((5,5),(9,13),(21,21),(101,61),(201,201)):
             maze,tour=restart_maze(w,h,95,"direct","library")

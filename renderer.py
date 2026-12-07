@@ -17,7 +17,9 @@ from material_relief import relief_pixels
 from environment_skies import panorama,SKIES
 from desert import rock_faces,rock_caps,outcrops,sandstone_pixels,sand_pixels
 from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_cells,plan_trees as swamp_trees,root_mesh as swamp_roots,crown_mesh as swamp_crown,reed_mesh,wood_pixels,swamp_ripples
-from library_world import CEILING as LIB_CEILING,ceiling_plan as library_ceiling,case_kind,detailed_faces,books,parquet_pixels,case_atlas_pixels,case_uv,has_raised_books
+from library_world import (CEILING as LIB_CEILING,ceiling_plan as library_ceiling,
+                           fixture_cells,fixture_pool,case_kind,detailed_faces,books,
+                           parquet_pixels,case_atlas_pixels,case_uv,has_raised_books)
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -1304,14 +1306,27 @@ class Renderer:
 
     def draw_library(self,maze,end,seed):
         heights=library_ceiling(maze)
+        fixtures=fixture_cells(heights)
+        light_cache={}
+        def light_at(x,z):
+            key=(x,z)
+            if key not in light_cache:
+                light_cache[key]=fixture_pool(x,z,fixtures)
+            return light_cache[key]
+
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D,self.library_textures['floor'])
         glBegin(GL_QUADS)
-        for (x,z),h in heights.items():
-            tone=(.88,.76,.94)[jungle_region(x,z,seed)]
-            glColor3f(tone,tone,tone*.91)
-            for a,b in ((-.5,-.5),(-.5,.5),(.5,.5),(.5,-.5)):
-                glTexCoord2f((x+a)*.5,(z+b)*.5);glVertex3f(x+a,0.,z+b)
+        for x,z in heights:
+            # Four quads expose the center of a lamp pool without a decal,
+            # a new texture or a per-frame pass. Shared edges are identical.
+            for a in (-.5,0.):
+                for b in (-.5,0.):
+                    for u,v in ((a,b),(a,b+.5),(a+.5,b+.5),(a+.5,b)):
+                        px,pz=x+u,z+v
+                        light=light_at(px,pz)
+                        glColor3f(.69+.30*light,.68+.25*light,.65+.19*light)
+                        glTexCoord2f(px*.5,pz*.5);glVertex3f(px,0.,pz)
         glEnd()
         # Bookshelf fronts cover every exposed wall; all book geometry is
         # recessed behind the original wall boundary, never in the route.
@@ -1322,7 +1337,8 @@ class Renderer:
         for x,z,dx,dz in boundary_faces(maze):
             if (x,z,dx,dz) in raised:continue
             kind=case_kind(x,z,dx,dz,seed)
-            shade=(.74 if dx else .92)*(1.-.035*(kind%3))
+            light=light_at(x,z)
+            shade=(.73 if dx else .87)*(1.-.035*(kind%3))*(.87+.17*light)
             for u,y,a,b in ((-.5,.12,0,0),(.5,.12,1,0),(.5,2.32,1,1),(-.5,2.32,0,1)):
                 glColor3f(shade,shade,shade*.86)
                 glTexCoord2f(*case_uv(kind,a,b));glVertex3f(x+dx*.63-dz*u,y,z+dz*.63+dx*u)
@@ -1372,9 +1388,8 @@ class Renderer:
                         for offset in (-.33,.28):
                             panel(u,y+h*offset,w*.73,.009,.004,(.47,.32,.15),setback-.022)
         # Wide reading bays have taller ceilings and suspended brass fixtures.
-        for (x,z),h in heights.items():
+        for (x,z),h in fixtures.items():
             bay=h>LIB_CEILING
-            if (x+2*z)%5!=1 and not (bay and (x+z)%2==0):continue
             if bay:
                 self.box((x,h-.035,z),(.24,.07,.19),(.36,.232,.094))
                 self.box((x,h-.22,z),(.026,.39,.026),(.56,.39,.17))
