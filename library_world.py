@@ -51,8 +51,16 @@ def vault_quads(x,z):
             # Narrow tapered ribbons stay inside the cell even at corners.
             wa=min(.034,.5-abs(a))
             wb=min(.034,.5-abs(b))
-            corners=((a,sign*a-wa),(b,sign*b-wb),(b,sign*b+wb),(a,sign*a+wa))
-            yield (.39,.24,.12),tuple(point(u,v,.022) for u,v in corners)
+            # Use the lower plaster edge for both sides of each timber
+            # section. Following the ideal curve independently at each edge
+            # lets the ribbon cut through the coarser, tessellated plaster.
+            def rib_station(u,width):
+                lo,hi=sign*u-width,sign*u+width
+                y=min(vault_height(u,lo),vault_height(u,hi))-.075
+                return (x+u,y,z+lo),(x+u,y,z+hi)
+            a0,a1=rib_station(a,wa)
+            b0,b1=rib_station(b,wb)
+            yield (.39,.24,.12),(a0,b0,b1,a1)
 
 def fixture_cells(heights):
     """Use the same deterministic locations for fixtures and their baked pools."""

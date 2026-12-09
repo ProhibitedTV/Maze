@@ -32,11 +32,38 @@ class LibraryTests(unittest.TestCase):
             self.assertTrue(all(0<=c<=1 for c in color))
             for x,y,z in quad:
                 self.assertTrue(1.5<=x<=2.5 and 2.5<=z<=3.5)
-                self.assertTrue(TALL_CEILING-.023<=y<=TALL_CEILING+VAULT_RISE)
+                self.assertTrue(TALL_CEILING-.076<=y<=TALL_CEILING+VAULT_RISE)
         maze,_=restart_maze(21,21,95,"direct","library")
         plan=ceiling_plan(maze)
         self.assertTrue(vault_cells(plan))
         self.assertTrue(all(plan[p]==TALL_CEILING for p in vault_cells(plan)))
+
+    def test_ribs_clear_both_plaster_triangles_along_the_full_span(self):
+        # GL_QUADS can be split along either diagonal. Test the rib across
+        # both surfaces, not only at its vertices, where clipping was hidden.
+        def ceiling(x,z):
+            n=VAULT_STEPS
+            u,v=(x+.5)*n,(z+.5)*n
+            i,j=min(int(u),n-1),min(int(v),n-1)
+            a,b=u-i,v-j
+            y00,y10,y01,y11=(
+                vault_height((i+dx)/n-.5,(j+dz)/n-.5)
+                for dx,dz in ((0,0),(1,0),(0,1),(1,1))
+            )
+            d0=y00+a*(y10-y00)+b*(y11-y10) if a>=b else y00+b*(y01-y00)+a*(y11-y01)
+            d1=y00+a*(y10-y00)+b*(y01-y00) if a+b<=1 else y11+(1-a)*(y01-y11)+(1-b)*(y10-y11)
+            return min(d0,d1)
+
+        ribs=list(vault_quads(0,0))[VAULT_STEPS**2:]
+        for _,(a,b,c,d) in ribs:
+            for i in range(13):
+                t=i/12
+                lo=[(1-t)*p+t*q for p,q in zip(a,b)]
+                hi=[(1-t)*p+t*q for p,q in zip(d,c)]
+                for j in range(9):
+                    u=j/8
+                    x,y,z=((1-u)*p+u*q for p,q in zip(lo,hi))
+                    self.assertGreaterEqual(ceiling(x,z)-y,.001)
 
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
