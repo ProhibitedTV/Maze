@@ -62,6 +62,9 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_alpine.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_swamp.py
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_bamboo.py
+          # Mesa is a compatibility smoke test, not an RTX 3060 frame budget.
+          xvfb-run -a -s "-screen 0 1280x720x24" python benchmark_render.py --theme library --size 21 --width 1280 --height 720 --seed 95 --warmup 10 --frames 30 --json artifacts/library-render-benchmark.json
+          python -c "import json; a=json.load(open('artifacts/library-render-benchmark.json')); assert a['resolution']==[1280,720] and a['maze_size']==21 and a['seed']==95 and {(r['theme'],r['quality']) for r in a['results']}=={('library','baseline'),('library','full')} and len(a['results'])==2 and all(r['samples']==30 and not r['fallback'] for r in a['results']), 'incomplete Library benchmark or shader fallback'"
           xvfb-run -a -s "-screen 0 1280x720x24" python tests/native_library.py
           set -o pipefail
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme journey --size 5 --mode direct --broadcast --audience-polls --no-secret-worlds --fixed-step --frames 1450 --capture artifacts/journey.png | tee artifacts/journey.log
@@ -90,3 +93,4 @@ jobs:
             artifacts/secret.log
             artifacts/wanderer.log
             artifacts/render-benchmark.json
+            artifacts/library-render-benchmark.json
