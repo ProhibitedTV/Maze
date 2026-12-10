@@ -4,7 +4,7 @@ from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
                            case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
                            CEILING,TALL_CEILING,MAX_DETAIL,vault_cells,vault_height,
-                           vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
+                           vault_quads,detailed_vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -54,7 +54,7 @@ class LibraryTests(unittest.TestCase):
             d1=y00+a*(y10-y00)+b*(y01-y00) if a+b<=1 else y11+(1-a)*(y01-y11)+(1-b)*(y10-y11)
             return min(d0,d1)
 
-        ribs=list(vault_quads(0,0))[VAULT_STEPS**2:]
+        ribs=list(detailed_vault_quads(0,0))[VAULT_STEPS**2:-8]
         for _,(a,b,c,d) in ribs:
             for i in range(13):
                 t=i/12
@@ -64,6 +64,30 @@ class LibraryTests(unittest.TestCase):
                     u=j/8
                     x,y,z=((1-u)*p+u*q for p,q in zip(lo,hi))
                     self.assertGreaterEqual(ceiling(x,z)-y,.001)
+
+    def test_profiled_vault_preserves_plaster_and_bounded_trim(self):
+        n=VAULT_STEPS**2
+        for x,z in ((0,0),(2,3),(-4,7)):
+            original=list(vault_quads(x,z))
+            detailed=list(detailed_vault_quads(x,z))
+            self.assertEqual(detailed[:n],original[:n])
+            self.assertEqual(len(detailed),n+6*VAULT_STEPS+8)
+            self.assertEqual(detailed,list(detailed_vault_quads(x,z)))
+            for i,(_,q) in enumerate(original[n:]):
+                bottom=detailed[n+3*i][1]
+                for (a,b,c),(d,e,f) in zip(q,bottom):
+                    self.assertEqual((a,c),(d,f))
+                    self.assertAlmostEqual(b-e,.025)
+            for _,q in detailed:
+                for a,b,c in q:
+                    self.assertTrue(x-.5<=a<=x+.5 and z-.5<=c<=z+.5)
+                    self.assertTrue(TALL_CEILING-.101<=b<=TALL_CEILING+VAULT_RISE)
+            trim=detailed[-8:]
+            for i in range(4):
+                a=trim[2*i][1]
+                b=trim[2*((i+1)%4)][1]
+                self.assertEqual(a[1],b[0])
+                self.assertEqual(a[2],b[3])
 
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
