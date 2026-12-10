@@ -9,7 +9,8 @@ from camera import Camera
 from renderer import Renderer
 from main import restart_maze
 from atmosphere import Atmosphere
-from library_world import ceiling_plan,fixture_cells,CEILING,vault_cells,TALL_CEILING,VAULT_RISE
+from library_world import ceiling_plan,fixture_cells,CEILING,vault_cells,TALL_CEILING,VAULT_RISE,transition_arches
+from environment_zones import ceiling_steps
 
 pygame.display.init()
 pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION,3)
@@ -104,6 +105,21 @@ try:
     vault_image=capture("ribbed-vault",None)
     assert np.abs(vault_image-lamp_on).mean()>3.,"vault view indistinguishable from low fixture"
     print("MAZE LIBRARY: native ribbed vault capture",len(vaults),"vaulted cells")
+    # Review the tall-side face of an actual rendered ceiling transition.
+    # The production walking camera and the sealed low ceiling are unchanged.
+    arches=transition_arches(ceiling_steps(heights))
+    assert arches,"seed 95 has no Library ceiling transitions"
+    def has_approach(step):
+        x,z,dx,dz,low,high=step
+        return (x+2*dx,z+2*dz) in heights
+    x,z,dx,dz,low,high=next((s for s in arches if has_approach(s)),arches[0])
+    distance=2 if has_approach((x,z,dx,dz,low,high)) else 1
+    camera.position=[x+distance*dx,1.15,z+distance*dz]
+    camera.look_at=[x+.5*dx,low+.20,z+.5*dz]
+    arch_image=capture("transition-arch",None)
+    assert np.abs(arch_image-vault_image).mean()>3.,"transition view indistinguishable from vault"
+    print("MAZE LIBRARY: native transition arch capture",len(arches),"detailed transitions",
+          "edge",(x,z,dx,dz))
     print("MAZE LIBRARY: native entrance, ceiling and trail captures passed")
 finally:
     renderer.close()

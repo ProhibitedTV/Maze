@@ -20,7 +20,8 @@ from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_ce
 from library_world import (CEILING as LIB_CEILING,ceiling_plan as library_ceiling,
                            fixture_cells,fixture_pool,case_kind,detailed_faces,books,
                            parquet_pixels,case_atlas_pixels,case_uv,has_raised_books,
-                           vault_cells,detailed_vault_quads,VAULT_RISE)
+                           vault_cells,detailed_vault_quads,VAULT_RISE,VAULT_STEPS,vault_plaster_color,
+                           transition_arches,transition_arch_quads)
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -1349,9 +1350,14 @@ class Renderer:
         glBegin(GL_QUADS)
         for (x,z),h in heights.items():
             if (x,z) in vaults:
-                for color,quad in detailed_vault_quads(x,z):
-                    glColor3f(*color)
-                    for p in quad:glVertex3f(*p)
+                for i,(color,quad) in enumerate(detailed_vault_quads(x,z)):
+                    if i<VAULT_STEPS**2:
+                        for px,py,pz in quad:
+                            glColor3f(*vault_plaster_color(px-x,pz-z,light_at(px,pz)))
+                            glVertex3f(px,py,pz)
+                    else:
+                        glColor3f(*color)
+                        for p in quad:glVertex3f(*p)
                 continue
             glColor3f(*((.57,.49,.37) if h>LIB_CEILING else (.61,.54,.43)))
             for a,b in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)):
@@ -1377,6 +1383,14 @@ class Renderer:
                     glVertex3f(x+dx*depth-dz*u,y,z+dz*depth+dx*u)
         glEnd()
         self.draw_ceiling_steps(heights,(.39,.28,.17))
+        # Keep the sealed step, then articulate its tall side with a
+        # shallow segmental timber surround entirely above headroom.
+        glBegin(GL_QUADS)
+        for step in transition_arches(ceiling_steps(heights)):
+            for color,quad in transition_arch_quads(*step):
+                glColor3f(*color)
+                for p in quad:glVertex3f(*p)
+        glEnd()
         for x,z,dx,dz in detail:
             def panel(u,y,w,h,depth,color,offset=.53):
                 self.box((x+dx*offset-dz*u,y,z+dz*offset+dx*u),

@@ -4,7 +4,8 @@ from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
                            case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
                            CEILING,TALL_CEILING,MAX_DETAIL,vault_cells,vault_height,
-                           vault_quads,detailed_vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
+                           vault_quads,detailed_vault_quads,vault_plaster_color,VAULT_RISE,MAX_VAULTS,VAULT_STEPS,
+                           transition_arches,transition_arch_quads,MAX_TRANSITION_ARCHES,ARCH_STEPS,ARCH_DEPTH)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -88,6 +89,54 @@ class LibraryTests(unittest.TestCase):
                 b=trim[2*((i+1)%4)][1]
                 self.assertEqual(a[1],b[0])
                 self.assertEqual(a[2],b[3])
+
+    def test_vault_plaster_vertex_light_is_continuous_bounded_and_warm(self):
+        for i in range(VAULT_STEPS+1):
+            u=i/VAULT_STEPS-.5
+            for light in (0.,.5,1.):
+                self.assertEqual(vault_plaster_color(-.5,u,light),
+                                 vault_plaster_color(.5,u,light))
+                self.assertEqual(vault_plaster_color(u,-.5,light),
+                                 vault_plaster_color(u,.5,light))
+                for v in (-.5,0.,.5):
+                    color=vault_plaster_color(u,v,light)
+                    self.assertTrue(all(0.<=c<=1. for c in color))
+                    self.assertTrue(color[0]>color[1]>color[2])
+        self.assertGreater(vault_plaster_color(0.,0.)[0],
+                           vault_plaster_color(.5,0.)[0])
+        for a,b in zip(vault_plaster_color(0.,0.,1.),vault_plaster_color(0.,0.,0.)):
+            self.assertGreater(a,b)
+        self.assertLess(abs(vault_plaster_color(.25-1e-6,.25)[0]-
+                            vault_plaster_color(.25+1e-6,.25)[0]),1e-5)
+        self.assertEqual(vault_plaster_color(0.,0.,-1.),vault_plaster_color(0.,0.,0.))
+        self.assertEqual(vault_plaster_color(0.,0.,2.),vault_plaster_color(0.,0.,1.))
+
+    def test_transition_arches_are_bounded_connected_and_above_headroom(self):
+        steps=[(x,z,1,0,CEILING,TALL_CEILING) for x in range(20) for z in range(20)]
+        selected=transition_arches(steps)
+        self.assertEqual(len(selected),MAX_TRANSITION_ARCHES)
+        self.assertEqual(selected,transition_arches(reversed(steps)))
+        self.assertEqual(selected[0][:2],(1,1))
+        for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+            x,z=3,-2
+            quads=list(transition_arch_quads(x,z,dx,dz,CEILING,TALL_CEILING))
+            self.assertEqual(len(quads),3*ARCH_STEPS+2)
+            for color,q in quads:
+                self.assertTrue(all(0<=c<=1 for c in color))
+                for px,py,pz in q:
+                    depth=(px-x)*dx+(pz-z)*dz-.5
+                    side=-(px-x)*dz+(pz-z)*dx
+                    self.assertTrue(-1e-9<=depth<=ARCH_DEPTH+1e-9)
+                    self.assertTrue(abs(side)<=.5+1e-9)
+                    self.assertTrue(CEILING<=py<=TALL_CEILING)
+            for i in range(ARCH_STEPS-1):
+                for j in range(3):
+                    a=quads[3*i+j][1]
+                    b=quads[3*(i+1)+j][1]
+                    self.assertEqual(a[1],b[0])
+                    self.assertEqual(a[2],b[3])
+            self.assertGreater(quads[3*(ARCH_STEPS//2)][1][0][1],
+                               quads[0][1][0][1])
 
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
