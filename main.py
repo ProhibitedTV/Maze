@@ -1,5 +1,6 @@
 """Autonomous retro maze screensaver."""
 import argparse
+import re
 from config import WINDOW_SIZE, MAZE_DIMENSIONS, TARGET_FPS
 from maze_generator import generate_maze
 from pathfinding import find_path, explore_path
@@ -51,11 +52,24 @@ def save_frame_capture(pygame, pixels, size, destination):
     pygame.image.save(pygame.image.frombytes(pixels, size, "RGB", True), str(path))
 
 
+def parse_window_size(value):
+    """Parse a bounded window size without initializing a display."""
+    match = re.fullmatch(r"([0-9]{1,4})[xX]([0-9]{1,4})", value)
+    if not match:
+        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, for example 1920x1080")
+    width, height = map(int, match.groups())
+    if not (64 <= width <= 7680 and 64 <= height <= 4320):
+        raise argparse.ArgumentTypeError("width must be 64-7680 and height 64-4320")
+    return width, height
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed",type=int)
     parser.add_argument("--size",type=int,default=MAZE_DIMENSIONS[0])
     parser.add_argument("--fullscreen",action="store_true")
+    parser.add_argument("--window-size",type=parse_window_size,metavar="WIDTHxHEIGHT",
+                        help=f"Windowed render size (default {WINDOW_SIZE[0]}x{WINDOW_SIZE[1]})")
     parser.add_argument("--silent",action="store_true")
     parser.add_argument("--broadcast",action="store_true",help="Enable local read-only OBS overlay and discovery markers")
     parser.add_argument("--overlay-port",type=int,default=8766)
@@ -88,6 +102,8 @@ def main(argv=None):
     parser.add_argument("--frames",type=int,default=0,help="Exit after N rendered frames (smoke test)")
     parser.add_argument("--capture",help="Save the final frame as a PNG; requires --frames")
     args = parser.parse_args(argv)
+    if args.fullscreen and args.window_size:
+        parser.error("--window-size cannot be used with --fullscreen")
     if args.size < 5 or args.size > 201 or args.size % 2 == 0:
         parser.error("--size must be odd, 5 through 201")
     if args.chat_votes and not args.audience_polls:
@@ -140,7 +156,7 @@ def main(argv=None):
         flags = pygame.DOUBLEBUF | pygame.OPENGL
         if args.fullscreen:
             flags |= pygame.FULLSCREEN
-        screen = pygame.display.set_mode(WINDOW_SIZE,flags,vsync=1)
+        screen = pygame.display.set_mode(args.window_size or WINDOW_SIZE,flags,vsync=1)
         pygame.display.set_caption("3D Maze")
         camera = Camera()
         width,height = screen.get_size()
