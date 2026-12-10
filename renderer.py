@@ -20,7 +20,7 @@ from swamp import WATER as SWAMP_WATER,BED as SWAMP_BED,water_cells,boardwalk_ce
 from library_world import (CEILING as LIB_CEILING,ceiling_plan as library_ceiling,
                            fixture_cells,fixture_pool,case_kind,detailed_faces,books,
                            parquet_pixels,case_atlas_pixels,case_uv,has_raised_books,
-                           vault_cells,vault_quads,VAULT_RISE)
+                           vault_cells,detailed_vault_quads,VAULT_RISE)
 from bamboo import plan_culms,culm_quads,leaves as bamboo_leaves,ground_pixels as bamboo_ground,dapple,MAX_LEAF_SPRAYS
 from alpine import bank_caps,bank_faces,plan_pines,pine_mesh,boulders,snow_pixels,granite_pixels,mountain_panorama
 from redwood import plan_forest,brush_height,crown_mesh,forest_floor_pixels,redwood_bark_pixels
@@ -1349,7 +1349,7 @@ class Renderer:
         glBegin(GL_QUADS)
         for (x,z),h in heights.items():
             if (x,z) in vaults:
-                for color,quad in vault_quads(x,z):
+                for color,quad in detailed_vault_quads(x,z):
                     glColor3f(*color)
                     for p in quad:glVertex3f(*p)
                 continue
