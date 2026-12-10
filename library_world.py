@@ -103,6 +103,42 @@ def detailed_vault_quads(x,z):
         yield (.32,.20,.11),tuple(p(v,h-SPRINGLINE_DEPTH) for v in (outer[i],outer[j],inner[j],inner[i]))
         yield (.43,.29,.16),(p(inner[i],h-SPRINGLINE_DEPTH),p(inner[j],h-SPRINGLINE_DEPTH),p(inner[j],h),p(inner[i],h))
 
+MAX_TRANSITION_ARCHES=96
+ARCH_STEPS=8
+ARCH_DEPTH=.065
+
+def transition_arches(steps):
+    """Select a bounded set of tall-side decorative arches near the entrance."""
+    return tuple(sorted(steps,key=lambda s:(abs(s[0]-1)+abs(s[1]-1),
+                                            s[1],s[0],s[2],s[3]))[:MAX_TRANSITION_ARCHES])
+
+def transition_arch_quads(x,z,dx,dz,low,high):
+    """Segmental timber molding over the sealed ceiling step.
+
+    All geometry sits on the tall side and above the lower ceiling.
+    The original closure remains intact; this is not a new opening.
+    """
+    rise=min(.30,(high-low)*.5)
+    width=min(.075,(high-low)*.2)
+    def point(u,depth,y):
+        return x+dx*(.5+depth)-dz*u,y,z+dz*(.5+depth)+dx*u
+    def height(u):
+        return low+.025+rise*(1.-(2*u)**2)
+    for i in range(ARCH_STEPS):
+        a=-.5+i/ARCH_STEPS
+        b=-.5+(i+1)/ARCH_STEPS
+        ya,yb=height(a),height(b)
+        # Front face, soffit and top return share stations exactly.
+        af,bf=point(a,ARCH_DEPTH,ya),point(b,ARCH_DEPTH,yb)
+        at,bt=point(a,ARCH_DEPTH,ya+width),point(b,ARCH_DEPTH,yb+width)
+        yield (.42,.27,.14),(af,bf,bt,at)
+        yield (.28,.17,.085),(point(a,0.,ya),point(b,0.,yb),bf,af)
+        yield (.49,.33,.18),(at,bt,point(b,0.,yb+width),point(a,0.,ya+width))
+    for u in (-.5,.5):
+        y=height(u)
+        yield (.34,.21,.11),(point(u,0.,y),point(u,ARCH_DEPTH,y),
+                              point(u,ARCH_DEPTH,y+width),point(u,0.,y+width))
+
 def fixture_cells(heights):
     """Use the same deterministic locations for fixtures and their baked pools."""
     return {(x,z):h for (x,z),h in heights.items()
