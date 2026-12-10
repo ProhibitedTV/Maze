@@ -27,6 +27,15 @@ Space pauses/resumes; R generates another maze; Escape closes the window. Use `-
 
 ## Tests and native evidence
 
+In VS Code, open the Maze folder, select a Python 3.11 or 3.12 interpreter with
+the Python extension, and install both `requirements.txt` and
+`requirements-stream.txt` into it (the tests mock the stream adapters). Then use
+**Tasks: Run Task** to choose **Maze: Unit tests** or **Maze: Silent Library
+capture (seed 95)**. The capture opens an OpenGL window, writes a repeatable PNG
+to `artifacts/vscode/library-seed-95.png`, and exits. It does not connect to chat,
+OBS, or a live stream. Use the unit-test task if you're already using the GPU
+for another job.
+
 ```sh
 python -m unittest discover -s tests
 python main.py --seed 95 --frames 120 --capture maze.png
