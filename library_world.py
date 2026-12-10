@@ -62,6 +62,36 @@ def vault_quads(x,z):
             b0,b1=rib_station(b,wb)
             yield (.39,.24,.12),(a0,b0,b1,a1)
 
+
+RIB_DEPTH=.025
+SPRINGLINE_WIDTH=.045
+SPRINGLINE_DEPTH=.06
+
+def detailed_vault_quads(x,z):
+    """Static plaster, profiled timber and a mitered spring-line cornice.
+
+    Retain the tested ribbon clearance and extrude only into the room.
+    The bounded mesh adds no render pass or navigation geometry.
+    """
+    for i,(color,q) in enumerate(vault_quads(x,z)):
+        if i<VAULT_STEPS**2:
+            yield color,q
+            continue
+        a,b,c,d=q
+        aa,bb,cc,dd=((px,py-RIB_DEPTH,pz) for px,py,pz in q)
+        yield color,(aa,bb,cc,dd)
+        yield tuple(v*.75 for v in color),(a,b,bb,aa)
+        yield tuple(min(1.,v*1.15) for v in color),(d,dd,cc,c)
+    outer=((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))
+    inner=tuple((a*(1-2*SPRINGLINE_WIDTH),b*(1-2*SPRINGLINE_WIDTH)) for a,b in outer)
+    h=TALL_CEILING
+    def p(v,y):
+        return x+v[0],y,z+v[1]
+    for i in range(4):
+        j=(i+1)%4
+        yield (.32,.20,.11),tuple(p(v,h-SPRINGLINE_DEPTH) for v in (outer[i],outer[j],inner[j],inner[i]))
+        yield (.43,.29,.16),(p(inner[i],h-SPRINGLINE_DEPTH),p(inner[j],h-SPRINGLINE_DEPTH),p(inner[j],h),p(inner[i],h))
+
 def fixture_cells(heights):
     """Use the same deterministic locations for fixtures and their baked pools."""
     return {(x,z):h for (x,z),h in heights.items()
