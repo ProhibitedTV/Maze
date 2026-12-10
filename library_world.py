@@ -17,6 +17,81 @@ def ceiling_plan(maze):
     return {(x,z):TALL_CEILING if sum(not maze[z+dz][x+dx] for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)))>=3 else CEILING
             for z,row in enumerate(maze) for x,v in enumerate(row) if not v}
 
+VAULT_RISE=.32
+MAX_VAULTS=192
+VAULT_STEPS=8
+
+def vault_cells(heights):
+    """Bounded tall-bay detail, nearest the entrance first."""
+    cells=[p for p,h in heights.items() if h==TALL_CEILING]
+    cells.sort(key=lambda p:(abs(p[0]-1)+abs(p[1]-1),p[1],p[0]))
+    return frozenset(cells[:MAX_VAULTS])
+
+def vault_height(u,v):
+    """Square domical vault; every edge meets the original flat spring line."""
+    return TALL_CEILING+VAULT_RISE*(1.-(2.*max(abs(u),abs(v)))**2)
+
+def vault_quads(x,z):
+    """Static curved plaster panels and diagonal timber ribs, in local cell bounds."""
+    def point(u,v,offset=0.):
+        return x+u,vault_height(u,v)-offset,z+v
+    steps=VAULT_STEPS
+    for i in range(steps):
+        u=-.5+i/steps
+        for j in range(steps):
+            v=-.5+j/steps
+            corners=((u,v),(u+1/steps,v),(u+1/steps,v+1/steps),(u,v+1/steps))
+            # Slightly darker spring lines and warmer crown; no extra light pass.
+            shade=.80+.20*(vault_height(u+.5/steps,v+.5/steps)-TALL_CEILING)/VAULT_RISE
+            yield (.70*shade,.61*shade,.48*shade),tuple(point(a,b) for a,b in corners)
+    for sign in (-1,1):
+        for i in range(steps):
+            a=-.5+i/steps
+            b=-.5+(i+1)/steps
+            # Narrow tapered ribbons stay inside the cell even at corners.
+            wa=min(.034,.5-abs(a))
+            wb=min(.034,.5-abs(b))
+            # Use the lower plaster edge for both sides of each timber
+            # section. Following the ideal curve independently at each edge
+            # lets the ribbon cut through the coarser, tessellated plaster.
+            def rib_station(u,width):
+                lo,hi=sign*u-width,sign*u+width
+                y=min(vault_height(u,lo),vault_height(u,hi))-.075
+                return (x+u,y,z+lo),(x+u,y,z+hi)
+            a0,a1=rib_station(a,wa)
+            b0,b1=rib_station(b,wb)
+            yield (.39,.24,.12),(a0,b0,b1,a1)
+
+
+RIB_DEPTH=.025
+SPRINGLINE_WIDTH=.045
+SPRINGLINE_DEPTH=.06
+
+def detailed_vault_quads(x,z):
+    """Static plaster, profiled timber and a mitered spring-line cornice.
+
+    Retain the tested ribbon clearance and extrude only into the room.
+    The bounded mesh adds no render pass or navigation geometry.
+    """
+    for i,(color,q) in enumerate(vault_quads(x,z)):
+        if i<VAULT_STEPS**2:
+            yield color,q
+            continue
+        a,b,c,d=q
+        aa,bb,cc,dd=((px,py-RIB_DEPTH,pz) for px,py,pz in q)
+        yield color,(aa,bb,cc,dd)
+        yield tuple(v*.75 for v in color),(a,b,bb,aa)
+        yield tuple(min(1.,v*1.15) for v in color),(d,dd,cc,c)
+    outer=((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))
+    inner=tuple((a*(1-2*SPRINGLINE_WIDTH),b*(1-2*SPRINGLINE_WIDTH)) for a,b in outer)
+    h=TALL_CEILING
+    def p(v,y):
+        return x+v[0],y,z+v[1]
+    for i in range(4):
+        j=(i+1)%4
+        yield (.32,.20,.11),tuple(p(v,h-SPRINGLINE_DEPTH) for v in (outer[i],outer[j],inner[j],inner[i]))
+        yield (.43,.29,.16),(p(inner[i],h-SPRINGLINE_DEPTH),p(inner[j],h-SPRINGLINE_DEPTH),p(inner[j],h),p(inner[i],h))
+
 def fixture_cells(heights):
     """Use the same deterministic locations for fixtures and their baked pools."""
     return {(x,z):h for (x,z),h in heights.items()

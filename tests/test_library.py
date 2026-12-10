@@ -3,7 +3,8 @@ import numpy as np
 from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
                            case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
-                           CEILING,TALL_CEILING,MAX_DETAIL)
+                           CEILING,TALL_CEILING,MAX_DETAIL,vault_cells,vault_height,
+                           vault_quads,detailed_vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -11,6 +12,83 @@ from audience import WorldPoll
 from expedition import Expedition
 
 class LibraryTests(unittest.TestCase):
+    def test_vault_mesh_is_bounded_sealed_and_above_walking_volume(self):
+        heights={(x,z):TALL_CEILING for x in range(30) for z in range(30)}
+        heights[1,1]=CEILING
+        selected=vault_cells(heights)
+        self.assertEqual(len(selected),MAX_VAULTS)
+        self.assertEqual(selected,vault_cells(dict(reversed(list(heights.items())))))
+        self.assertNotIn((1,1),selected)
+        self.assertIn((1,2),selected)
+        self.assertEqual(vault_height(0.,0.),TALL_CEILING+VAULT_RISE)
+        for i in range(VAULT_STEPS+1):
+            u=-.5+i/VAULT_STEPS
+            for a,b in ((u,-.5),(u,.5),(-.5,u),(.5,u)):
+                self.assertAlmostEqual(vault_height(a,b),TALL_CEILING)
+        quads=list(vault_quads(2,3))
+        self.assertEqual(len(quads),VAULT_STEPS**2+2*VAULT_STEPS)
+        for color,quad in quads:
+            self.assertEqual(len(quad),4)
+            self.assertTrue(all(0<=c<=1 for c in color))
+            for x,y,z in quad:
+                self.assertTrue(1.5<=x<=2.5 and 2.5<=z<=3.5)
+                self.assertTrue(TALL_CEILING-.076<=y<=TALL_CEILING+VAULT_RISE)
+        maze,_=restart_maze(21,21,95,"direct","library")
+        plan=ceiling_plan(maze)
+        self.assertTrue(vault_cells(plan))
+        self.assertTrue(all(plan[p]==TALL_CEILING for p in vault_cells(plan)))
+
+    def test_ribs_clear_both_plaster_triangles_along_the_full_span(self):
+        # GL_QUADS can be split along either diagonal. Test the rib across
+        # both surfaces, not only at its vertices, where clipping was hidden.
+        def ceiling(x,z):
+            n=VAULT_STEPS
+            u,v=(x+.5)*n,(z+.5)*n
+            i,j=min(int(u),n-1),min(int(v),n-1)
+            a,b=u-i,v-j
+            y00,y10,y01,y11=(
+                vault_height((i+dx)/n-.5,(j+dz)/n-.5)
+                for dx,dz in ((0,0),(1,0),(0,1),(1,1))
+            )
+            d0=y00+a*(y10-y00)+b*(y11-y10) if a>=b else y00+b*(y01-y00)+a*(y11-y01)
+            d1=y00+a*(y10-y00)+b*(y01-y00) if a+b<=1 else y11+(1-a)*(y01-y11)+(1-b)*(y10-y11)
+            return min(d0,d1)
+
+        ribs=list(detailed_vault_quads(0,0))[VAULT_STEPS**2:-8]
+        for _,(a,b,c,d) in ribs:
+            for i in range(13):
+                t=i/12
+                lo=[(1-t)*p+t*q for p,q in zip(a,b)]
+                hi=[(1-t)*p+t*q for p,q in zip(d,c)]
+                for j in range(9):
+                    u=j/8
+                    x,y,z=((1-u)*p+u*q for p,q in zip(lo,hi))
+                    self.assertGreaterEqual(ceiling(x,z)-y,.001)
+
+    def test_profiled_vault_preserves_plaster_and_bounded_trim(self):
+        n=VAULT_STEPS**2
+        for x,z in ((0,0),(2,3),(-4,7)):
+            original=list(vault_quads(x,z))
+            detailed=list(detailed_vault_quads(x,z))
+            self.assertEqual(detailed[:n],original[:n])
+            self.assertEqual(len(detailed),n+6*VAULT_STEPS+8)
+            self.assertEqual(detailed,list(detailed_vault_quads(x,z)))
+            for i,(_,q) in enumerate(original[n:]):
+                bottom=detailed[n+3*i][1]
+                for (a,b,c),(d,e,f) in zip(q,bottom):
+                    self.assertEqual((a,c),(d,f))
+                    self.assertAlmostEqual(b-e,.025)
+            for _,q in detailed:
+                for a,b,c in q:
+                    self.assertTrue(x-.5<=a<=x+.5 and z-.5<=c<=z+.5)
+                    self.assertTrue(TALL_CEILING-.101<=b<=TALL_CEILING+VAULT_RISE)
+            trim=detailed[-8:]
+            for i in range(4):
+                a=trim[2*i][1]
+                b=trim[2*((i+1)%4)][1]
+                self.assertEqual(a[1],b[0])
+                self.assertEqual(a[2],b[3])
+
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
         self.assertEqual(fixtures,{(1,0):CEILING,(3,3):TALL_CEILING})
