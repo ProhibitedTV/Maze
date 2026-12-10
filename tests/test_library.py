@@ -4,7 +4,7 @@ from main import restart_maze
 from library_world import (ceiling_plan,detailed_faces,books,parquet_pixels,case_pixels,
                            case_atlas_pixels,case_uv,fixture_cells,fixture_pool,CASE_VARIANTS,CASE_TILE,CASE_PAD,
                            CEILING,TALL_CEILING,MAX_DETAIL,vault_cells,vault_height,
-                           vault_quads,detailed_vault_quads,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
+                           vault_quads,detailed_vault_quads,vault_plaster_color,VAULT_RISE,MAX_VAULTS,VAULT_STEPS)
 from jungle import boundary_faces
 from pathfinding import find_neighbors
 from astral import Journey
@@ -88,6 +88,27 @@ class LibraryTests(unittest.TestCase):
                 b=trim[2*((i+1)%4)][1]
                 self.assertEqual(a[1],b[0])
                 self.assertEqual(a[2],b[3])
+
+    def test_vault_plaster_vertex_light_is_continuous_bounded_and_warm(self):
+        for i in range(VAULT_STEPS+1):
+            u=i/VAULT_STEPS-.5
+            for light in (0.,.5,1.):
+                self.assertEqual(vault_plaster_color(-.5,u,light),
+                                 vault_plaster_color(.5,u,light))
+                self.assertEqual(vault_plaster_color(u,-.5,light),
+                                 vault_plaster_color(u,.5,light))
+                for v in (-.5,0.,.5):
+                    color=vault_plaster_color(u,v,light)
+                    self.assertTrue(all(0.<=c<=1. for c in color))
+                    self.assertTrue(color[0]>color[1]>color[2])
+        self.assertGreater(vault_plaster_color(0.,0.)[0],
+                           vault_plaster_color(.5,0.)[0])
+        for a,b in zip(vault_plaster_color(0.,0.,1.),vault_plaster_color(0.,0.,0.)):
+            self.assertGreater(a,b)
+        self.assertLess(abs(vault_plaster_color(.25-1e-6,.25)[0]-
+                            vault_plaster_color(.25+1e-6,.25)[0]),1e-5)
+        self.assertEqual(vault_plaster_color(0.,0.,-1.),vault_plaster_color(0.,0.,0.))
+        self.assertEqual(vault_plaster_color(0.,0.,2.),vault_plaster_color(0.,0.,1.))
 
     def test_fixture_pools_are_local_smooth_and_deterministic(self):
         fixtures=fixture_cells({(1,0):CEILING,(3,3):TALL_CEILING,(0,0):CEILING})
