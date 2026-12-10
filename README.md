@@ -25,6 +25,19 @@ python main.py
 
 Space pauses/resumes; R generates another maze; Escape closes the window. Use `--fullscreen`, `--seed 95`, or `--size 41` (odd 5–201). The default explorer discovers corridors, remembers visited cells and physically backtracks from dead ends. Use `--mode direct` for the shortest route. Both turn at cell centers and start another maze after completion. `--theme twilight` uses cooler brick and floor tones, subdued sky and distance fog; the default classic palette remains unchanged. It is a standalone application, not yet a Windows .scr installer.
 
+For a native 1080p window, run:
+
+```sh
+python main.py --theme library --seed 95 --window-size 1920x1080
+```
+
+Without the option, Maze uses its existing 1280x720 default. The size is
+`WIDTHxHEIGHT` in pixels (width 64–7680, height 64–4320), and applies to
+windowed play and finite frame captures. Do not combine it with
+`--fullscreen`. For native OBS Window Capture, use `--window-size` here rather
+than simply scaling a smaller Maze source in OBS. The separate
+`benchmark_render.py` still takes its own `--width` and `--height` options.
+
 ## Tests and native evidence
 
 In VS Code, open the Maze folder, select a Python 3.11 or 3.12 interpreter with
