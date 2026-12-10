@@ -44,6 +44,13 @@ def restart_maze(width, height, seed=None, mode='explore',theme='classic'):
     return maze,Tour(path)
 
 
+def save_frame_capture(pygame, pixels, size, destination):
+    """Save an RGB frame, creating any missing output directories."""
+    path = Path(destination)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pygame.image.save(pygame.image.frombytes(pixels, size, "RGB", True), str(path))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed",type=int)
@@ -279,7 +286,7 @@ def main(argv=None):
                     glFinish()
                     glPixelStorei(GL_PACK_ALIGNMENT,1)
                     pixels=glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE)
-                    pygame.image.save(pygame.image.frombytes(pixels,(width,height),"RGB",True),args.encounter_capture)
+                    save_frame_capture(pygame, pixels, (width, height), args.encounter_capture)
                     encounter_captured=True
             frame += 1
             if args.frames and frame >= args.frames:
@@ -291,7 +298,7 @@ def main(argv=None):
                 if args.capture:
                     glPixelStorei(GL_PACK_ALIGNMENT,1)
                     pixels=glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE)
-                    pygame.image.save(pygame.image.frombytes(pixels,(width,height),"RGB",True),args.capture)
+                    save_frame_capture(pygame, pixels, (width, height), args.capture)
                 print(f"MAZE SMOKE PASS: {frame} frames, {width}x{height}")
                 break
             pygame.display.flip()
