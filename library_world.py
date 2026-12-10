@@ -31,6 +31,17 @@ def vault_height(u,v):
     """Square domical vault; every edge meets the original flat spring line."""
     return TALL_CEILING+VAULT_RISE*(1.-(2.*max(abs(u),abs(v)))**2)
 
+def vault_plaster_color(u,v,light=0.):
+    """Continuous baked plaster shading at a mesh vertex.
+
+    Shared edges use identical values; the lamp contribution is supplied
+    by the existing world-space fixture pool. No extra geometry or pass.
+    """
+    crown=max(0.,min(1.,(vault_height(u,v)-TALL_CEILING)/VAULT_RISE))
+    light=max(0.,min(1.,light))
+    shade=.83+.17*crown
+    return (.70*shade+.075*light,.61*shade+.052*light,.48*shade+.025*light)
+
 def vault_quads(x,z):
     """Static curved plaster panels and diagonal timber ribs, in local cell bounds."""
     def point(u,v,offset=0.):
