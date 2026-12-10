@@ -26,7 +26,9 @@ jobs:
           ldconfig -p | grep -E 'libGL(X)?\.so'
           python -c "import ctypes.util; print('GL:',ctypes.util.find_library('GL')); from OpenGL.GL import glGetError"
           mkdir -p artifacts
-          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --frames 120 --capture artifacts/maze.png
+          # Exercise the public CLI with a capture directory that does not exist yet.
+          xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --frames 120 --capture artifacts/cli-smoke/nested/maze.png
+          mv artifacts/cli-smoke/nested/maze.png artifacts/maze.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme twilight --frames 120 --capture artifacts/twilight.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme sanctuary --fixed-step --frames 35 --capture artifacts/sanctuary.png
           xvfb-run -a -s "-screen 0 1280x720x24" python main.py --seed 95 --theme backrooms --fixed-step --frames 35 --capture artifacts/backrooms.png

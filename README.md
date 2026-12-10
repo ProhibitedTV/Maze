@@ -41,6 +41,20 @@ python -m unittest discover -s tests
 python main.py --seed 95 --frames 120 --capture maze.png
 ```
 
+On WSL with WSLg, if Pygame opens a window but PyOpenGL reports no valid
+context, use the X11/GLX software path for this one silent QA capture.
+From the Maze folder in a WSL terminal with its Python environment active:
+
+```sh
+PYOPENGL_PLATFORM=glx SDL_VIDEODRIVER=x11 SDL_VIDEO_X11_FORCE_EGL=0 \
+LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 SDL_AUDIODRIVER=dummy \
+python main.py --theme library --seed 95 --frames 120 --fixed-step \
+  --silent --capture artifacts/wsl/library-seed-95.png
+```
+
+Expect a 1280×720 PNG and a 120-frame success line. This exercises the
+renderer without using the GPU; it is not RTX timing evidence.
+
 Hosted CI runs topology, path, timing and camera checks, then renders real frames under Mesa/Xvfb and uploads the PNG. Software-rendered evidence is not a benchmark of GPU performance. Existing textures are preserved as supplied; original provenance/redistribution rights have not been independently established.
 
 ## The endless labyrinth
