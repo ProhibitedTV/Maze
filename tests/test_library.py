@@ -187,6 +187,23 @@ class LibraryTests(unittest.TestCase):
                                  (x+corner*(CASE_TILE-1),y+corner*(CASE_TILE-1)))
             self.assertTrue(np.array_equal(atlas[y:y+CASE_TILE,x:x+CASE_TILE],case_pixels(variant=kind)))
 
+    def test_hardwood_tile_wrap_and_staggered_joints(self):
+        for size in (64,128,256,512):
+            a=parquet_pixels(size)
+            self.assertEqual(a.shape,(size,size,3))
+            self.assertEqual(a.dtype,np.uint8)
+            self.assertTrue(np.array_equal(a,parquet_pixels(size)))
+            self.assertGreater(a.std(),10.)
+            if size>=256:
+                p=a.astype(float)
+                self.assertLess(np.abs(p[:,0]-p[:,-1]).mean(),12.)
+                self.assertLess(np.abs(p[0]-p[-1]).mean(),12.)
+        a=parquet_pixels(256).astype(float)
+        for x in (85,170):
+            self.assertLess(a[16,x,0]+15,a[48,x,0])
+        for x in (42,127,213):
+            self.assertLess(a[48,x,0]+15,a[16,x,0])
+
     def test_materials_rotation_and_clear(self):
         for fn in (parquet_pixels,case_pixels):
             a=fn(256)

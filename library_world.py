@@ -186,18 +186,26 @@ def books(x,z,dx,dz,seed):
             u+=w+.008
 
 def parquet_pixels(size=256):
+    """Tileable staggered hardwood with narrow joints and board-specific grain."""
     rng=np.random.default_rng(6821)
-    y,x=np.indices((size,size))
-    u=x/size*math.tau;v=y/size*math.tau
-    row=(y*8//size)
-    seam=np.minimum(y*8%size,size-1-y*8%size)
-    joint=(x*3+row*(size//2))%size
-    warp=.56*np.sin(3*u+v)+.23*np.cos(7*u-2*v)
-    grain=(6*np.sin(21*v+warp)+3*np.cos(43*v+u+2*warp)
-           +3*np.cos(9*v-.3*np.sin(2*u))+rng.normal(0,1.8,(size,size)))
-    tone=rng.uniform(-9,9,8)[row]
-    p=np.array([130.,91.,58.])+(grain+tone)[:,:,None]
-    p=np.where(((seam<5)|(joint<5))[:,:,None],p*.62,p)
+    y,x=np.indices((size,size),dtype=float)
+    u=(x+.5)/size; v=(y+.5)/size
+    row=np.floor(v*8).astype(int)
+    along=u*3+(row%2)*.5
+    board=np.floor(along).astype(int)%3
+    s=along%1; t=(v*8)%1
+    tone=rng.uniform(-9,9,(8,3))[row,board]
+    phase=rng.uniform(0,math.tau,(8,3))[row,board]
+    # Grain runs along each plank, with slow longitudinal waviness.
+    bend=.55*np.sin(math.tau*2*s+phase)+.18*np.cos(math.tau*5*s+phase)
+    grain=4.8*np.sin(math.tau*7*t+bend)+2.2*np.cos(math.tau*17*t+2*bend)
+    grain+=1.8*np.cos(math.tau*3*t+phase)+1.1*np.sin(math.tau*(11*u+13*v))
+    p=np.array([137.,96.,61.])+(grain+tone)[:,:,None]*np.array([1.,.83,.61])
+    # Use tile-space distances so long and short joints have equal width.
+    edge=np.minimum(np.minimum(s,1-s)/3,np.minimum(t,1-t)/8)
+    joint=np.clip(edge/.0035,0.,1.)
+    bevel=np.clip((.008-edge)/.0045,0.,1.)*joint
+    p=p*(.52+.48*joint)[:,:,None]+bevel[:,:,None]*np.array([7.,5.,3.])
     return np.clip(p,0,255).astype(np.uint8)
 
 def case_pixels(size=CASE_TILE, variant=0):
